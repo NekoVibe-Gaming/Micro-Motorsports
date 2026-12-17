@@ -67,7 +67,13 @@ const EN := {
 	"\nWagen %d · Getunt %d%s": "\nCars %d · Tuned %d%s", "\nZuschauer heute %d/%d": "\nSpectators today %d/%d", "%s %d/%d · %dT": "%s %d/%d · %dd",
 	"kein Starter": "no entry", "Überführung [U]": "Overpass [U]", "Überführung bauen [U]": "Build an overpass [U]", "Überspringen": "Skip",
 	"EVENT-WOCHENENDE": "EVENT WEEKEND", "Mo": "Mon", "Di": "Tue", "Mi": "Wed", "Do": "Thu", "Fr": "Fri", "Sa": "Sat", "So": "Sun",
-	"KI": "AI", "Tunnel [T]": "Tunnel [T]"}
+	"KI": "AI", "Tunnel [T]": "Tunnel [T]",
+	"Tastenbelegung": "Key bindings", "Standard": "Defaults", "Kamera hoch": "Camera up", "Kamera runter": "Camera down",
+	"Kamera links": "Camera left", "Kamera rechts": "Camera right", "Drehen links": "Rotate left", "Drehen rechts": "Rotate right",
+	"Straße": "Road", "Schnellstraße": "Expressway", "Überführung": "Overpass", "Brücke": "Bridge", "Prioritätsspur": "Priority lane",
+	"Kreisel": "Roundabout", "Ampel": "Traffic light", "Editor": "Editor", "Abriss": "Demolish", "Verkehr": "Traffic", "Lizenzen": "Licenses",
+	"Pause": "Pause", "Tempo 1": "Speed 1", "Tempo 2": "Speed 2", "Tempo 3": "Speed 3", "Schnellspeichern": "Quick save",
+	"Schnellladen": "Quick load", "Motoren": "Engines"}
 
 static func build() -> Translation:
 	var t := Translation.new(); t.locale = "en"

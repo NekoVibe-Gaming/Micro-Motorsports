@@ -8,6 +8,7 @@ const CARGO := {"parts": ["Teile", Art.PAL.parts], "car": ["Rennwagen", Art.PAL.
 @export var builder: Node
 @export var heatmap: Node3D
 @export var camera: Camera3D
+var _rebind := "" # Aktion, die auf die nächste Taste wartet
 var money := Label.new()
 var rep := Label.new()
 var date := Label.new()
@@ -66,6 +67,7 @@ func _ready() -> void:
 	for k in ["workshop", "tuner", "depot", "factory", "circuit"]:
 		tools["place:" + k] = _btn(tb, "", func(): set_tool("place:" + k))
 	Settings.changed.connect(_place_labels); _place_labels()
+	Settings.changed.connect(_relabel); _relabel()
 	tools.layout = _btn(tb, "Editor [E]", func(): set_tool("layout"))
 	tools.demolish = _btn(tb, "Abriss [X]", func(): set_tool("demolish"))
 	tools.info = _btn(tb, "Info [I]", func(): set_tool("info"))
@@ -190,7 +192,7 @@ func open_menu(title := false) -> void:
 func open_settings(title := false) -> void:
 	for c in menu_box.get_children(): c.queue_free()
 	var h := Label.new(); h.text = "Einstellungen"; h.add_theme_font_size_override("font_size", 30); menu_box.add_child(h)
-	for b in [["Master", "Gesamt"], ["Music", "Musik"], ["SFX", "Effekte"]]:
+	for b in [["Master", "Gesamt"], ["Music", "Musik"], ["SFX", "Effekte"], ["Engine", "Motoren"]]:
 		var row := HBoxContainer.new(); menu_box.add_child(row)
 		var l := Label.new(); l.text = b[1]; l.custom_minimum_size.x = 110; row.add_child(l)
 		var sl := HSlider.new(); sl.max_value = 1.0; sl.step = 0.05; sl.value = Settings.vol[b[0]]; sl.name = b[0]
@@ -205,9 +207,49 @@ func open_settings(title := false) -> void:
 	for o in [["fullscreen", "Vollbild"], ["vsync", "VSync"], ["shadows", "Schatten"], ["daynight", "Tag/Nacht"]]:
 		var cb := CheckBox.new(); cb.text = o[1]; cb.button_pressed = Settings.get(o[0]); cb.focus_mode = Control.FOCUS_NONE; cb.name = o[0]
 		cb.toggled.connect(func(on): Settings.set_value(o[0], on)); menu_box.add_child(cb)
+	_btn(menu_box, "Tastenbelegung", open_keys.bind(title))
 	_btn(menu_box, "Tutorial neu starten", func():
 		Settings.set_value("tutorial_done", false); close_menu(); start_tutorial())
 	_btn(menu_box, "Zurück", open_menu.bind(title))
+
+const KEY_LABELS := {"cam_up": "Kamera hoch", "cam_down": "Kamera runter", "cam_left": "Kamera links", "cam_right": "Kamera rechts",
+	"cam_rot_l": "Drehen links", "cam_rot_r": "Drehen rechts", "road": "Straße", "expressway": "Schnellstraße", "overpass": "Überführung",
+	"bridge": "Brücke", "tunnel": "Tunnel", "priority": "Prioritätsspur", "roundabout": "Kreisel", "light": "Ampel", "layout": "Editor",
+	"demolish": "Abriss", "info": "Info", "heatmap": "Verkehr", "license": "Lizenzen", "pause": "Pause", "speed_1": "Tempo 1",
+	"speed_2": "Tempo 2", "speed_3": "Tempo 3", "quicksave": "Schnellspeichern", "quickload": "Schnellladen"}
+
+func _do(a: String) -> void:
+	match a:
+		"pause": GameClock.speed = 1.0 if GameClock.speed == 0 else 0.0
+		"speed_1", "speed_2", "speed_3": GameClock.speed = float(a.right(1))
+		"heatmap": toggle_heatmap()
+		"license": toggle_license()
+		"quicksave": SaveSystem.save()
+		"quickload": SaveSystem.load_game()
+		_: set_tool(a)
+
+## Tastenbelegung: Klick auf Taste, dann neue Taste drücken (Esc bricht ab). Doppelte werden getauscht.
+func open_keys(title := false) -> void:
+	for c in menu_box.get_children(): c.queue_free()
+	var h := Label.new(); h.text = "Tastenbelegung"; h.add_theme_font_size_override("font_size", 30); menu_box.add_child(h)
+	var g := GridContainer.new(); g.columns = 4; menu_box.add_child(g)
+	for a in Settings.keys:
+		var l := Label.new(); l.text = KEY_LABELS.get(a, a); l.custom_minimum_size.x = 150; g.add_child(l)
+		var b := Button.new(); b.name = a; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size.x = 90
+		b.text = "…" if _rebind == a else Settings.key_name(a); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.pressed.connect(func(): _rebind = a; open_keys(title)); g.add_child(b)
+	_btn(menu_box, "Standard", func(): Settings.reset_keys(); open_keys(title))
+	_btn(menu_box, "Zurück", open_settings.bind(title))
+
+## Werkzeug-Buttons zeigen die aktuelle Taste.
+func _relabel() -> void:
+	for t in tools:
+		var a: String = {"heat": "heatmap"}.get(t, t)
+		if Settings.keys.has(a) and tools[t] is Button:
+			var b: Button = tools[t]
+			if not b.has_meta("src"): b.set_meta("src", b.text)
+			var src: String = b.get_meta("src")
+			b.text = tr(src).left(tr(src).rfind("[")) + "[%s]" % Settings.key_name(a)
 
 func close_menu() -> void:
 	SaveSystem.started = true
@@ -227,7 +269,7 @@ func goals(t: int = Progress.tier) -> Array:
 			[_lic(3), Progress.tier >= 3]]
 	if t >= 5:
 		return [["Eigene Strecke bauen", has.call("circuit")],
-			["Layout im Streckeneditor zeichnen [E]", get_tree().get_nodes_in_group("circuit").any(func(c): return c.rating > 0)],
+			[tr("Layout im Streckeneditor zeichnen [E]").replace("[E]", "[%s]" % Settings.key_name("layout")), get_tree().get_nodes_in_group("circuit").any(func(c): return c.rating > 0)],
 			["Rennserie planen [L]", EventManager.season > 0],
 			["Metropole freischalten", Progress.regions.has("metro")],
 			["Eine Meisterschaft beenden", EventManager.season > 1 or (EventManager.season == 1 and EventManager.series.is_empty())]]
@@ -353,31 +395,16 @@ static func _fmt(n: int) -> String:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_SPACE: GameClock.speed = 1.0 if GameClock.speed == 0 else 0.0
-			KEY_1: GameClock.speed = 1.0
-			KEY_2: GameClock.speed = 2.0
-			KEY_3: GameClock.speed = 3.0
-			KEY_R: set_tool("road")
-			KEY_I: set_tool("info")
-			KEY_K: set_tool("roundabout")
-			KEY_S: set_tool("expressway")
-			KEY_U: set_tool("overpass")
-			KEY_B: set_tool("bridge")
-			KEY_T: set_tool("tunnel")
-			KEY_P: set_tool("priority")
-			KEY_G: set_tool("light")
-			KEY_E: set_tool("layout")
-			KEY_L: toggle_license()
-			KEY_X: set_tool("demolish")
-			KEY_F5: SaveSystem.save()
-			KEY_F9: SaveSystem.load_game()
-			KEY_H: toggle_heatmap()
-			KEY_ESCAPE:
-				if menu.visible:
-					if SaveSystem.started: close_menu()
-				elif selected != null or report.visible: select(null); report.visible = false
-				else: open_menu()
+		if _rebind != "":
+			if e.keycode != KEY_ESCAPE: Settings.bind_key(_rebind, e.physical_keycode if e.physical_keycode else e.keycode)
+			_rebind = ""; open_keys(); get_viewport().set_input_as_handled(); return
+		for a in Settings.keys:
+			if not a.begins_with("cam_") and e.is_action_pressed(a): _do(a); return
+		if e.keycode == KEY_ESCAPE:
+			if menu.visible:
+				if SaveSystem.started: close_menu()
+			elif selected != null or report.visible: select(null); report.visible = false
+			else: open_menu()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not builder.enabled:
 		var hit = Plane.PLANE_XZ.intersects_ray(camera.project_ray_origin(e.position), camera.project_ray_normal(e.position))
 		if hit == null: return

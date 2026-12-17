@@ -17,3 +17,4 @@ Tests: + manager_test, progression_test (Tier-Korridore). Screenshot: tools/scre
 0.9: Ampel [G] (T1, Last 60 %, Rotphase hält), Brücke [B] / Tunnel [T] (T2, kreuzungsfrei, Tunnel ohne Gebirgsaufschlag), Prioritätsspur [P] (T3, Event-Wochenende staufrei außer Fans).
    Fleet-Autoload: Sim-LOD + MultiMesh-Fahrzeuge (2.000 ≈ 4 ms/Frame headless). Weather-Autoload: Tag/Nacht (3 Spieltage), Wetter je Tag (Regen ×0.85, Nebel ×0.92).
    Lokalisierung: locale/loc.gd (DE-Quelltexte = Schlüssel, EN), Sprache im Einstellungsmenü. Tests: + traffic_test, perf_test. Screenshot: tools/screenshot_09.gd.
+0.9.1: Tastenbelegung (Settings.keys → InputMap, Menü), Motorgeräusch (Audio.engine, Bus Engine), Steam-Autoload hinter Flag [steam] enabled/app_id, Nacht wärmer, Brücke mit Geländer. Schnellstraße [V], Editor [N]. Test: polish_test.

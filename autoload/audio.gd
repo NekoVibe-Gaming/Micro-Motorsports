@@ -9,12 +9,18 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _tier := 1
 var _thread := Thread.new()
+## 0.9.1: Motorengeräusch – eine Schleife (Bus "Engine"), Lautstärke nach Fahrzeugen nahe dem Kamera-Blickpunkt, Tonhöhe nach Tempo.
+var engine := AudioStreamPlayer.new()
+var engine_near := 0
+var _eng_frame := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in POOL:
 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _pool.append(p)
 	music.bus = "Music"; add_child(music)
+	var ed := _engine(); var es := _wav(ed); es.loop_mode = AudioStreamWAV.LOOP_FORWARD; es.loop_end = ed.size() / 2
+	engine.stream = es; engine.bus = "Engine"; engine.volume_db = -60.0; add_child(engine); engine.play()
 	sfx = {"click": _wav(_tone([[1300.0, 0.0]], 0.04, 0.003, 0.35)), "build": _wav(_build()),
 		"deliver": _wav(_tone([[1046.5, 0.0], [1318.5, 0.09], [1568.0, 0.18]], 0.55, 0.15, 0.3)),
 		"cash": _wav(_tone([[1975.5, 0.0], [2637.0, 0.06]], 0.3, 0.08, 0.25)),
@@ -32,10 +38,38 @@ func _ready() -> void:
 	_thread.start(_music)
 
 func _process(_dt: float) -> void:
+	_eng_frame += 1
+	if _eng_frame % 6 == 0: _update_engine()
 	if _thread.is_started() and not _thread.is_alive():
 		var d: PackedByteArray = _thread.wait_to_finish()
 		var s := _wav(d); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = d.size() / 2
 		music.stream = s; music.play()
+
+func _update_engine() -> void:
+	var cam := get_viewport().get_camera_3d()
+	engine_near = 0
+	if cam != null and GameClock.speed > 0:
+		var hit = Plane.PLANE_XZ.intersects_ray(cam.global_position, -cam.global_basis.z)
+		var c: Vector3 = hit if hit != null else cam.global_position
+		var r2 := pow(clampf(cam.global_position.distance_to(c) * 0.6, 15.0, 60.0), 2)
+		for v in Fleet.vehicles:
+			if is_instance_valid(v) and Vector2(v.position.x - c.x, v.position.z - c.z).length_squared() < r2: engine_near += 1
+	var target := -60.0 if engine_near == 0 else linear_to_db(clampf(0.25 + engine_near / 16.0, 0.25, 1.0) * 0.55)
+	engine.volume_db = lerpf(engine.volume_db, target, 0.3)
+	engine.pitch_scale = clampf(0.85 + 0.12 * GameClock.speed + engine_near * 0.004, 0.8, 1.4)
+
+## Motorschleife 1 s: Grundton 45 Hz + Obertöne (ganzzahlig → nahtlos), Zündpulse, leichtes Rauschen.
+static func _engine() -> PackedByteArray:
+	var f := PackedFloat32Array(); f.resize(RATE)
+	var r := RandomNumberGenerator.new(); r.seed = 7
+	for i in RATE:
+		var t := float(i) / RATE
+		var ph := TAU * 45.0 * t
+		var w := sin(ph) + 0.6 * sin(2.0 * ph + 0.3) + 0.35 * sin(3.0 * ph) + 0.2 * sin(5.0 * ph + 1.0)
+		w *= 0.75 + 0.25 * sin(TAU * 4.0 * t) # Lastwechsel
+		w += r.randf_range(-0.15, 0.15) * (0.5 + 0.5 * maxf(sin(ph * 2.0), 0.0))
+		f[i] = w * 0.22
+	return _pcm(f)
 
 func _exit_tree() -> void:
 	if _thread.is_started(): _thread.wait_to_finish()

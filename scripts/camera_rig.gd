@@ -15,13 +15,10 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	if Input.is_key_pressed(KEY_A): v.x -= 1
-	if Input.is_key_pressed(KEY_D): v.x += 1
-	if Input.is_key_pressed(KEY_W): v.y -= 1
-	if Input.is_key_pressed(KEY_S): v.y += 1
+	v += Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
 	translate(Vector3(v.x, 0, v.y) * pan_speed * dt * zoom / 30.0)
-	if Input.is_key_pressed(KEY_Q): rotate_y(dt * 1.5)
-	if Input.is_key_pressed(KEY_E): rotate_y(-dt * 1.5)
+	if Input.is_action_pressed("cam_rot_l"): rotate_y(dt * 1.5)
+	if Input.is_action_pressed("cam_rot_r"): rotate_y(-dt * 1.5)
 	zoom = lerpf(zoom, _zoom_target, minf(1.0, dt * 10.0))
 	_apply()
 

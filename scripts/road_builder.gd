@@ -14,7 +14,7 @@ const LIGHT_COST := 80
 const LANES := {"expressway": 2, "overpass": 3, "bridge": 4, "tunnel": 5, "priority": 6}
 const TILE_COST := {2: EXPRESS_PER_TILE, 3: OVERPASS_PER_TILE, 4: 35, 5: 40, 6: 18}
 const FEATURE := {2: "expressway", 3: "overpass", 4: "bridge", 5: "tunnel", 6: "priority"}
-const LIFT := {3: 1.3, 4: 0.9}
+const LIFT := {3: 1.3, 4: 1.5}
 var lights := {} # Vector3i -> Node3D (Mast), Lampen [x-Achse, z-Achse]
 @export var camera: Camera3D
 var enabled := true
@@ -119,6 +119,13 @@ func build(a: Vector3i, b: Vector3i, free := false, lanes := 1) -> bool:
 	if LIFT.has(lanes): # Pfeiler
 		for z in [-0.6, 0.6]:
 			Art.cyl(m, 0.35, 0.45, LIFT[lanes], Vector3(0, -LIFT[lanes] / 2, z * half), Art.PAL.wall, 8)
+	if lanes == TrafficSim.BRIDGE: # Geländer + Fahrbahnrand: aus der Spielkamera gut erkennbar
+		m.material_override = Art.mat(Art.PAL.asphalt.lightened(0.25))
+		for x in [-1.3, 1.3]:
+			var r := Art.box(m, Vector3(0.18, 0.45, half * 2.0 + 2.5), Vector3(x, 0.25, 0), Art.PAL.wall); r.set_meta("rail", true)
+			var k := Art.box(m, Vector3(0.2, 0.08, half * 2.0 + 2.5), Vector3(x, 0.5, 0), Art.PAL.kerb_r); k.set_meta("rail", true)
+		for z in [-0.2, 0.2]:
+			Art.cyl(m, 0.3, 0.4, LIFT[lanes], Vector3(0, -LIFT[lanes] / 2, z * half), Art.PAL.wall, 8)
 	if lanes == TrafficSim.TUNNEL: # Portale
 		for z in [-1.0, 1.0]:
 			Art.cyl(m, 1.6, 1.8, 1.4, Vector3(0, 0.7, z * half), Art.PAL.rock, 4).rotation.y = PI / 4
@@ -208,6 +215,6 @@ func _place_segment(m: MeshInstance3D, a: Vector3i, b: Vector3i, lanes := 1) -> 
 	var dist := pa.distance_to(pb)
 	(m.mesh as BoxMesh).size = Vector3(3.4 if lanes == 2 else 2.5, 0.1, dist + 2.5)
 	for l in m.get_children(): # Mittellinie(n)
-		if l.mesh is BoxMesh: (l.mesh as BoxMesh).size = Vector3(0.14, 0.02, dist); l.position.y = 0.06
+		if l.mesh is BoxMesh and not l.has_meta("rail"): (l.mesh as BoxMesh).size = Vector3(0.14, 0.02, dist); l.position.y = 0.06
 	m.position = (pa + pb) / 2.0 + Vector3.UP * LIFT.get(lanes, 0.0)
 	m.look_at_from_position(m.position, pb, Vector3.UP)

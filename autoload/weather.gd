@@ -5,7 +5,7 @@ signal changed(kind: String)
 const CYCLE_DAYS := 3.0
 const SPEED := {"clear": 1.0, "cloudy": 1.0, "rain": 0.85, "fog": 0.92}
 const NAMES := {"clear": "Sonnig", "cloudy": "Bewölkt", "rain": "Regen", "fog": "Nebel"}
-const NIGHT_SKY := Color(0.22, 0.24, 0.38)
+const NIGHT_SKY := Color(0.27, 0.26, 0.33) # 0.9.1: weniger blau, wärmer
 const GREY_SKY := Color(0.66, 0.70, 0.76)
 var kind := "clear"
 var speed_mult := 1.0
@@ -53,12 +53,12 @@ func _process(dt: float) -> void:
 	var dim := 0.65 if kind in ["cloudy", "rain"] else (0.8 if kind == "fog" else 1.0)
 	var w := clampf(dt * 2.0, 0.0, 1.0)
 	_sun.rotation_degrees = Vector3(-lerpf(14.0, 58.0, sin(clampf(t / 0.666, 0, 1) * PI)), -35.0 + (t - 0.33) * 150.0, 0)
-	_sun.light_energy = lerpf(_sun.light_energy, lerpf(0.35, 1.35, dl) * dim, w)
-	_sun.light_color = _sun.light_color.lerp(Color(0.72, 0.76, 0.95).lerp(Color(1.0, 0.95, 0.86), dl), w)
+	_sun.light_energy = lerpf(_sun.light_energy, lerpf(0.45, 1.35, dl) * dim, w)
+	_sun.light_color = _sun.light_color.lerp(Color(0.84, 0.82, 0.92).lerp(Color(1.0, 0.95, 0.86), dl), w)
 	var sky := NIGHT_SKY.lerp(_base_sky.lerp(GREY_SKY, 1.0 - dim), dl)
 	_env.background_color = _env.background_color.lerp(sky, w)
-	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, lerpf(0.45, 0.3, dl), w)
-	_env.ambient_light_color = Color(0.85, 0.82, 0.95).lerp(Color(0.62, 0.66, 0.86), 1.0 - dl)
+	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, lerpf(0.55, 0.3, dl), w)
+	_env.ambient_light_color = Color(0.85, 0.82, 0.95).lerp(Color(0.76, 0.74, 0.84), 1.0 - dl)
 	_env.fog_enabled = kind == "fog"
 	_env.fog_light_color = sky; _env.fog_light_energy = 0.6; _env.fog_density = 0.004
 	_rain.emitting = kind == "rain"

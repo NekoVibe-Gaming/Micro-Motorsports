@@ -228,7 +228,7 @@ func info() -> String:
 		"workshop": t += tr("\nTeile %d/%d · Wagen fertig %d%s") % [parts, RECIPE, cars, (tr(" · Baut %d%%") % int(_build / BUILD_TIME * 100)) if _build >= 0.0 else ""]
 		"track":
 			t += tr("\n%s · Starter %d/%d (getunt %d) · Fans %d") % [tr(event), entries, MAX_ENTRIES, quality_sum - entries, fans]
-			if own: t += "\n" + ("Bewertung %.2f · Miete %d €/Woche" % [rating, EventManager.rent(self)] if rating > 0 else "Kein Layout – Streckeneditor [E]")
+			if own: t += "\n" + ("Bewertung %.2f · Miete %d €/Woche" % [rating, EventManager.rent(self)] if rating > 0 else tr("Kein Layout – Streckeneditor [E]").replace("[E]", "[%s]" % Settings.key_name("layout")))
 		"factory": t += tr("\nTeile %d/%d · Wagen %d%s") % [parts, RECIPE * FACTORY_BATCH, cars, (tr(" · Charge %d%%") % int(_build / FACTORY_TIME * 100)) if _build >= 0.0 else ""]
 		"tuner": t += tr("\nWagen %d · Getunt %d%s") % [cars, tuned, (tr(" · Tunt %d%%") % int(_build / TUNE_TIME * 100)) if _build >= 0.0 else ""]
 		"depot": t += tr("\nLager Teile %d/%d") % [parts, DEPOT_CAP]
