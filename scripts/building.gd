@@ -222,17 +222,17 @@ func receive(cargo: String, q := 1) -> void:
 
 ## Kurzinfo fürs Gebäude-Panel.
 func info() -> String:
-	var t: String = name if name == NAMES[kind] else "%s · %s" % [name, NAMES[kind]]
+	var t: String = Loc.n(name) if name == NAMES[kind] else "%s · %s" % [Loc.n(name), tr(NAMES[kind])]
 	match kind:
-		"supplier": t += "\nLiefert Teile alle %.0fs" % interval
-		"workshop": t += "\nTeile %d/%d · Wagen fertig %d%s" % [parts, RECIPE, cars, (" · Baut %d%%" % int(_build / BUILD_TIME * 100)) if _build >= 0.0 else ""]
+		"supplier": t += tr("\nLiefert Teile alle %.0fs") % interval
+		"workshop": t += tr("\nTeile %d/%d · Wagen fertig %d%s") % [parts, RECIPE, cars, (tr(" · Baut %d%%") % int(_build / BUILD_TIME * 100)) if _build >= 0.0 else ""]
 		"track":
-			t += "\n%s · Starter %d/%d (getunt %d) · Fans %d" % [event, entries, MAX_ENTRIES, quality_sum - entries, fans]
+			t += tr("\n%s · Starter %d/%d (getunt %d) · Fans %d") % [tr(event), entries, MAX_ENTRIES, quality_sum - entries, fans]
 			if own: t += "\n" + ("Bewertung %.2f · Miete %d €/Woche" % [rating, EventManager.rent(self)] if rating > 0 else "Kein Layout – Streckeneditor [E]")
-		"factory": t += "\nTeile %d/%d · Wagen %d%s" % [parts, RECIPE * FACTORY_BATCH, cars, (" · Charge %d%%" % int(_build / FACTORY_TIME * 100)) if _build >= 0.0 else ""]
-		"tuner": t += "\nWagen %d · Getunt %d%s" % [cars, tuned, (" · Tunt %d%%" % int(_build / TUNE_TIME * 100)) if _build >= 0.0 else ""]
-		"depot": t += "\nLager Teile %d/%d" % [parts, DEPOT_CAP]
-		"city": t += "\nZuschauer heute %d/%d" % [_fans_today, FANS_PER_DAY]
+		"factory": t += tr("\nTeile %d/%d · Wagen %d%s") % [parts, RECIPE * FACTORY_BATCH, cars, (tr(" · Charge %d%%") % int(_build / FACTORY_TIME * 100)) if _build >= 0.0 else ""]
+		"tuner": t += tr("\nWagen %d · Getunt %d%s") % [cars, tuned, (tr(" · Tunt %d%%") % int(_build / TUNE_TIME * 100)) if _build >= 0.0 else ""]
+		"depot": t += tr("\nLager Teile %d/%d") % [parts, DEPOT_CAP]
+		"city": t += tr("\nZuschauer heute %d/%d") % [_fans_today, FANS_PER_DAY]
 	return t
 
 func _update_label() -> void:
@@ -240,13 +240,13 @@ func _update_label() -> void:
 	var urgent := -1
 	for o in OrderManager.orders:
 		if o.to == self and not o.buffer:
-			t = "%s %d/%d · %dT" % ["Teile" if o.cargo == "parts" else "Wagen", o.delivered, o.amount, OrderManager.days_left(o)]
+			t = tr("%s %d/%d · %dT") % [tr("Teile") if o.cargo == "parts" else tr("Wagen"), o.delivered, o.amount, OrderManager.days_left(o)]
 			urgent = OrderManager.days_left(o) if urgent < 0 else mini(urgent, OrderManager.days_left(o))
 	_ring.visible = urgent >= 0
 	if _ring.visible:
 		_ring.material_override = Art.mat(Color(0.5, 0.82, 0.55).lerp(Color(0.95, 0.4, 0.4), clampf(1.0 - urgent / 4.0, 0.0, 1.0)))
 	if kind == "track":
-		t += "\nStarter %d · Fans %d" % [entries, fans]
+		t += tr("\nStarter %d · Fans %d") % [entries, fans]
 	if kind == "workshop" and _build >= 0.0:
-		t += "\nBaut %d%%" % int(_build / BUILD_TIME * 100)
+		t += tr("\nBaut %d%%") % int(_build / BUILD_TIME * 100)
 	_label.text = t

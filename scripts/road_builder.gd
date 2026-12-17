@@ -9,6 +9,13 @@ const EXPRESS_PER_TILE := 25
 const ROUNDABOUT_COST := 150
 const OVERPASS_PER_TILE := 60
 const OVERPASS := 3 # = TrafficSim.OVERPASS
+## 0.9: Ampel (mode "light", Klick auf Knoten), Brücke [B] / Tunnel [T] (kreuzungsfrei, T2), Prioritätsspur [P] (T3).
+const LIGHT_COST := 80
+const LANES := {"expressway": 2, "overpass": 3, "bridge": 4, "tunnel": 5, "priority": 6}
+const TILE_COST := {2: EXPRESS_PER_TILE, 3: OVERPASS_PER_TILE, 4: 35, 5: 40, 6: 18}
+const FEATURE := {2: "expressway", 3: "overpass", 4: "bridge", 5: "tunnel", 6: "priority"}
+const LIFT := {3: 1.3, 4: 0.9}
+var lights := {} # Vector3i -> Node3D (Mast), Lampen [x-Achse, z-Achse]
 @export var camera: Camera3D
 var enabled := true
 var mode := "road"
@@ -41,7 +48,7 @@ func _mouse_cell():
 func _process(_dt: float) -> void:
 	var c = _mouse_cell()
 	if not enabled: _start = null
-	if not mode in ["road", "expressway", "overpass"]: _start = null
+	if not (mode == "road" or LANES.has(mode)): _start = null
 	if mode != "layout": layout_pts.clear()
 	var im := _preview.mesh as ImmediateMesh
 	im.clear_surfaces()
@@ -52,6 +59,10 @@ func _process(_dt: float) -> void:
 	_ghost.visible = _start != null and c != null and c != _start
 	if _ghost.visible:
 		_place_segment(_ghost, _start, c)
+	var ph := TrafficSim.light_green(Vector3.RIGHT)
+	for l in lights.values():
+		l.get_child(0).material_override = Art.mat(Color(0.45, 0.85, 0.5) if ph else Art.PAL.kerb_r)
+		l.get_child(1).material_override = Art.mat(Art.PAL.kerb_r if ph else Color(0.45, 0.85, 0.5))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (enabled and e is InputEventMouseButton and e.pressed):
@@ -71,6 +82,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			demolish_at(c); return
 		if mode == "roundabout":
 			place_roundabout(c); return
+		if mode == "light":
+			place_light(c); return
 		if mode == "layout":
 			layout_pts.append([c.x, c.z]); return
 		if mode.begins_with("place:"):
@@ -78,7 +91,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _start == null:
 			_start = c
 		elif c != _start:
-			build(_start, c, false, {"expressway": 2, "overpass": OVERPASS}.get(mode, 1))
+			build(_start, c, false, LANES.get(mode, 1))
 			_start = c
 
 ## Baukosten: Kacheln × Preis × Regionsfaktor (Gebirge = Tunnel ×2). -1 = gesperrte Region.
@@ -87,30 +100,34 @@ func cost_of(a: Vector3i, b: Vector3i, lanes := 1) -> int:
 	var cells := TrafficSim.segment_cells(a, b)
 	for i in cells.size():
 		if not Progress.is_open(cells[i]): return -1
-		if i > 0: cost += {2: EXPRESS_PER_TILE, OVERPASS: OVERPASS_PER_TILE}.get(lanes, COST_PER_TILE) * Progress.cost_mult(cells[i])
+		if i > 0: cost += TILE_COST.get(lanes, COST_PER_TILE) * (1 if lanes == TrafficSim.TUNNEL else Progress.cost_mult(cells[i]))
 	return cost
 
 ## Baut Straße a→b mit Mesh, falls bezahlbar und Region frei.
 func build(a: Vector3i, b: Vector3i, free := false, lanes := 1) -> bool:
-	if lanes == 2 and not (free or Progress.has("expressway")): return false
-	if lanes == OVERPASS and not (free or Progress.has("overpass")): return false
+	if FEATURE.has(lanes) and not (free or Progress.has(FEATURE[lanes])): return false
 	var cost := cost_of(a, b, lanes)
 	if a == b or cost < 0 or not (free or Economy.can_pay(cost)):
 		return false
 	if not free: Economy.add(-cost)
-	var m := MeshInstance3D.new(); m.mesh = BoxMesh.new(); m.material_override = _mat
-	m.add_child(_line(0.0)); add_child(m); m.add_to_group("road")
-	if lanes == 2: m.add_child(_line(-1.2)); m.add_child(_line(1.2))
+	var m := MeshInstance3D.new(); m.mesh = BoxMesh.new()
+	m.material_override = Art.mat(Art.PAL.rock.darkened(0.3)) if lanes == TrafficSim.TUNNEL else _mat
+	m.add_child(_line(0.0, Art.PAL.kerb_r if lanes == TrafficSim.PRIORITY else Art.PAL.line)); add_child(m); m.add_to_group("road")
+	if lanes == 2 or lanes == TrafficSim.BRIDGE: m.add_child(_line(-1.2)); m.add_child(_line(1.2))
 	_place_segment(m, a, b, lanes)
-	if lanes == OVERPASS: # Pfeiler
-		for z in [-0.3, 0.3]:
-			var p := Art.cyl(m, 0.35, 0.45, 1.3, Vector3(0, -0.65, z * Vector3(a).distance_to(Vector3(b)) * TrafficSim.GRID), Art.PAL.wall, 8)
+	var half := Vector3(a).distance_to(Vector3(b)) * TrafficSim.GRID / 2.0
+	if LIFT.has(lanes): # Pfeiler
+		for z in [-0.6, 0.6]:
+			Art.cyl(m, 0.35, 0.45, LIFT[lanes], Vector3(0, -LIFT[lanes] / 2, z * half), Art.PAL.wall, 8)
+	if lanes == TrafficSim.TUNNEL: # Portale
+		for z in [-1.0, 1.0]:
+			Art.cyl(m, 1.6, 1.8, 1.4, Vector3(0, 0.7, z * half), Art.PAL.rock, 4).rotation.y = PI / 4
 	TrafficSim.add_road(a, b, lanes)
 	segments.append({"a": a, "b": b, "mesh": m, "lanes": lanes, "cost": cost})
 	return true
 
-func _line(x: float) -> MeshInstance3D:
-	var l := MeshInstance3D.new(); l.mesh = BoxMesh.new(); l.material_override = Art.mat(Art.PAL.line); l.position.x = x
+func _line(x: float, col := Art.PAL.line) -> MeshInstance3D:
+	var l := MeshInstance3D.new(); l.mesh = BoxMesh.new(); l.material_override = Art.mat(col); l.position.x = x
 	return l
 
 static func _len(a: Vector3i, b: Vector3i) -> int:
@@ -132,6 +149,8 @@ func demolish_at(c: Vector3i) -> bool:
 	Economy.add(s.cost / 2)
 	for r in rbs.keys():
 		if not TrafficSim.is_road(r): _remove_rb(r)
+	for r in lights.keys():
+		if not TrafficSim.is_road(r): _remove_light(r)
 	return true
 
 func place_roundabout(c: Vector3i, free := false) -> bool:
@@ -148,29 +167,47 @@ func place_roundabout(c: Vector3i, free := false) -> bool:
 	TrafficSim.set_roundabout(c, true)
 	return true
 
+## Ampel auf Straßenknoten (nicht auf Kreisel).
+func place_light(c: Vector3i, free := false) -> bool:
+	if lights.has(c) or rbs.has(c) or not TrafficSim.is_road(c) or not (free or (Progress.has("light") and Economy.can_pay(LIGHT_COST))):
+		return false
+	if not free: Economy.add(-LIGHT_COST)
+	var pole := Node3D.new(); pole.position = Vector3(c) * TrafficSim.GRID + Vector3(1.4, 0, 1.4); add_child(pole)
+	Art.cyl(pole, 0.25, 0.25, 0.25, Vector3(-0.15, 1.75, 0), Art.PAL.tire, 8) # Lampe x
+	Art.cyl(pole, 0.25, 0.25, 0.25, Vector3(0.15, 1.75, 0), Art.PAL.tire, 8) # Lampe z
+	Art.cyl(pole, 0.08, 0.1, 1.6, Vector3(0, 0.8, 0), Art.PAL.tire, 6)
+	lights[c] = pole
+	TrafficSim.set_light(c, true)
+	return true
+
+func _remove_light(c: Vector3i) -> void:
+	lights[c].queue_free(); lights.erase(c); TrafficSim.set_light(c, false)
+
 func _remove_rb(c: Vector3i) -> void:
 	rbs[c].queue_free(); rbs.erase(c); TrafficSim.set_roundabout(c, false)
 
 ## Für SaveSystem.
 func to_data() -> Dictionary:
 	return {"roads": segments.map(func(s): return [s.a.x, s.a.z, s.b.x, s.b.z, s.lanes]),
-		"roundabouts": rbs.keys().map(func(c): return [c.x, c.z])}
+		"roundabouts": rbs.keys().map(func(c): return [c.x, c.z]), "lights": lights.keys().map(func(c): return [c.x, c.z])}
 
 func from_data(d: Dictionary) -> void:
 	for r in d.get("roads", []): build(Vector3i(r[0], 0, r[1]), Vector3i(r[2], 0, r[3]), true, int(r[4]) if r.size() > 4 else 1)
 	for r in d.get("roundabouts", []): place_roundabout(Vector3i(r[0], 0, r[1]), true)
+	for r in d.get("lights", []): place_light(Vector3i(r[0], 0, r[1]), true)
 
 func clear() -> void:
 	for s in segments: s.mesh.queue_free(); TrafficSim.remove_road(s.a, s.b, s.lanes)
 	segments.clear()
 	for r in rbs.keys(): _remove_rb(r)
+	for r in lights.keys(): _remove_light(r)
 
 func _place_segment(m: MeshInstance3D, a: Vector3i, b: Vector3i, lanes := 1) -> void:
 	var pa := Vector3(a) * TrafficSim.GRID
 	var pb := Vector3(b) * TrafficSim.GRID
 	var dist := pa.distance_to(pb)
-	(m.mesh as BoxMesh).size = Vector3(2.5 if lanes == 1 else 3.4, 0.1, dist + 2.5)
+	(m.mesh as BoxMesh).size = Vector3(3.4 if lanes == 2 else 2.5, 0.1, dist + 2.5)
 	for l in m.get_children(): # Mittellinie(n)
 		if l.mesh is BoxMesh: (l.mesh as BoxMesh).size = Vector3(0.14, 0.02, dist); l.position.y = 0.06
-	m.position = (pa + pb) / 2.0 + (Vector3.UP * 1.3 if lanes == OVERPASS else Vector3.ZERO)
+	m.position = (pa + pb) / 2.0 + Vector3.UP * LIFT.get(lanes, 0.0)
 	m.look_at_from_position(m.position, pb, Vector3.UP)

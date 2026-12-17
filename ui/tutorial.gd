@@ -37,7 +37,7 @@ func _process(dt: float) -> void:
 		_show()
 
 func _show() -> void:
-	label.text = "%d/%d · %s" % [step + 1, steps.size(), steps[step][0]]
+	label.text = "%d/%d · %s" % [step + 1, steps.size(), tr(steps[step][0])]
 
 func finish() -> void:
 	Settings.set_value("tutorial_done", true)

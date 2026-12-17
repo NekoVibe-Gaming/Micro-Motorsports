@@ -32,7 +32,7 @@ func is_weekend(day: int = GameClock.day) -> bool:
 	return day % 7 >= 5
 
 func _on_week(week: int) -> void:
-	var upkeep: int = TrafficSim.edges.size() * UPKEEP_TILE + TrafficSim.wide.size() * UPKEEP_TILE + TrafficSim.roundabouts.size() * UPKEEP_RB
+	var upkeep: int = TrafficSim.edges.size() * UPKEEP_TILE + TrafficSim.wide.size() * UPKEEP_TILE + (TrafficSim.roundabouts.size() + TrafficSim.lights.size()) * UPKEEP_RB
 	var rent_sum := 0
 	for c in get_tree().get_nodes_in_group("circuit"): rent_sum += rent(c)
 	var sponsor := SPONSOR_BASE + Economy.reputation * SPONSOR_REP if not series.is_empty() else 0
@@ -73,9 +73,9 @@ func _series_round(races: Array) -> String:
 	if series.round < series.calendar.size(): return ""
 	var table := standings()
 	var pos := table.find_custom(func(e): return e[0] == "Du")
-	var txt := "Meister: %s" % table[0][0]
+	var txt := tr("Meister: %s") % Loc.n(table[0][0])
 	if pos >= 0 and pos < CHAMP_PRIZE.size():
-		Economy.add(CHAMP_PRIZE[pos], 60 - pos * 20); txt += " · Du P%d (+%d €)" % [pos + 1, CHAMP_PRIZE[pos]]
+		Economy.add(CHAMP_PRIZE[pos], 60 - pos * 20); txt += tr(" · Du P%d (+%d €)") % [pos + 1, CHAMP_PRIZE[pos]]
 	series = {}
 	return txt
 
@@ -121,19 +121,19 @@ func report_text() -> String:
 		return "Noch kein Rennen"
 	var r := last_report
 	var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "kein Starter"
-	return "Woche %d · %s: %s · Sieger %s · Fans %d (%d €) · Preisgeld %d € · Ruf %+d" % [r.week, r.track, pl, r.winner, r.fans, r.tickets, r.prize, r.rep]
+	return tr("Woche %d · %s: %s · Sieger %s · Fans %d (%d €) · Preisgeld %d € · Ruf %+d") % [r.week, Loc.n(r.track), pl, Loc.n(r.winner), r.fans, r.tickets, r.prize, r.rep]
 
 ## Mehrzeiliger Wochenbericht über alle Strecken (HUD).
 func week_text() -> String:
 	if last_week.is_empty(): return "Noch kein Rennen"
 	var w := last_week
-	var t := "Woche %d\n" % w.week
+	var t := tr("Woche %d\n") % w.week
 	for r in w.races:
 		var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "–"
-		t += "%s%s (%s): %s · Sieger %s · Fans %d → %d € · Preisgeld %d € · Ruf %+d\n" % ["★ " if r.series else "", r.track, r.event, pl, r.winner, r.fans, r.tickets, r.prize, r.rep]
-	t += "Straßenunterhalt: -%d €" % w.upkeep
-	if w.rent > 0: t += " · Streckenmiete: +%d €" % w.rent
-	if w.sponsor > 0: t += " · Sponsoren: +%d €" % w.sponsor
-	if not series.is_empty(): t += "\nSerie Saison %d · Runde %d/%d · %s" % [series.season, series.round, series.calendar.size(), ", ".join(standings().slice(0, 3).map(func(e): return "%s %d" % e))]
+		t += tr("%s%s (%s): %s · Sieger %s · Fans %d → %d € · Preisgeld %d € · Ruf %+d\n") % ["★ " if r.series else "", Loc.n(r.track), tr(r.event), pl, Loc.n(r.winner), r.fans, r.tickets, r.prize, r.rep]
+	t += tr("Straßenunterhalt: -%d €") % w.upkeep
+	if w.rent > 0: t += tr(" · Streckenmiete: +%d €") % w.rent
+	if w.sponsor > 0: t += tr(" · Sponsoren: +%d €") % w.sponsor
+	if not series.is_empty(): t += tr("\nSerie Saison %d · Runde %d/%d · %s") % [series.season, series.round, series.calendar.size(), ", ".join(standings().slice(0, 3).map(func(e): return "%s %d" % [Loc.n(e[0]), e[1]]))]
 	if w.series != "": t += "\n" + w.series
 	return t

@@ -1,4 +1,4 @@
-# Early Access 0.7.0 – Umfang & Release-Checkliste
+# Early Access 0.9.0 – Umfang & Release-Checkliste
 
 ## Inhalt
 - 5 Tiers: Teilelieferant → Werkstatt → Tuner & Rennteam → Hersteller → Motorsport-Manager
@@ -19,8 +19,7 @@ Geld war ab Tier 2 der Engpass (Tier 3 vorher Woche 57); Ruf-Schwellen daher hö
 
 ## Vor Release offen
 - GodotSteam: Achievements (je Tier, Meisterschaft), Cloud Saves
-- ~~Audio~~ (0.8: prozedural, Lo-Fi-Schleife + 7 SFX); offen: Motorengeräusche, Tag/Nacht + Wetter
-- Ampel, Brücke/Tunnel als eigene Bauteile, Prioritätsspur am Eventtag
-- Sim-LOD/MultiMesh-Fahrzeuge für 2.000 Fahrzeuge, Performance-Test
-- ~~Tutorial, Einstellungen~~ (0.8: 8 Schritte; Lautstärken, Vollbild, VSync, Schatten); offen: Tastenbelegung, Lokalisierung EN
+- ~~Audio~~ (0.8: prozedural, Lo-Fi-Schleife + 7 SFX); ~~Tag/Nacht + Wetter~~ (0.9); offen: Motorengeräusche
+- ~~Ampel, Brücke/Tunnel, Prioritätsspur, Sim-LOD/MultiMesh (2.000 Fz.), Performance-Test~~ (0.9)
+- ~~Tutorial, Einstellungen~~ (0.8: 8 Schritte; Lautstärken, Vollbild, VSync, Schatten); ~~Lokalisierung EN~~ (0.9); offen: Tastenbelegung
 - Capsule-Art, Trailer, Steam-Store-Assets; externer Playtest

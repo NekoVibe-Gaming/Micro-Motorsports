@@ -118,6 +118,7 @@ func _environment() -> void:
 	var sun: DirectionalLight3D = $Sun
 	sun.rotation_degrees = Vector3(-50, -35, 0); sun.light_color = Color(1.0, 0.95, 0.86); sun.light_energy = 1.35
 	sun.shadow_enabled = Settings.shadows; sun.shadow_blur = 2.0; sun.directional_shadow_max_distance = 150.0
+	Weather.setup(sun, e, self)
 
 ## Bäume (MultiMesh), Hügel und Teiche fern von Gebäuden. Deterministisch.
 func _decorate() -> void:

@@ -3,9 +3,9 @@ extends Node
 signal changed
 signal region_unlocked(id: String)
 const TIERS := [ # [Rolle, Geld, Ruf, Neu]
-	["Teilelieferant", 0, 0, "Landstraße, Transporter"],
-	["Werkstatt-Betreiber", 5000, 50, "Kreisel, eigene Werkstatt"],
-	["Tuner & Rennteam", 12000, 250, "Tuningfirma, Depot, Schnellstraße, eigenes Team"],
+	["Teilelieferant", 0, 0, "Landstraße, Ampel, Transporter"],
+	["Werkstatt-Betreiber", 5000, 50, "Kreisel, Brücke, Tunnel, eigene Werkstatt"],
+	["Tuner & Rennteam", 12000, 250, "Tuningfirma, Depot, Schnellstraße, Prioritätsspur, eigenes Team"],
 	["Hersteller", 50000, 700, "Fabrik, Wagenverkauf an Städte, Überführung"],
 	["Motorsport-Manager", 200000, 2000, "Eigene Strecken (Editor), Rennserie, Sponsoren, Streckenmiete"]]
 ## Regionen in Rasterzellen: [x0, z0, x1, z1]. cost_mult = Straßenbaukosten (Gebirge: Tunnel).
@@ -17,7 +17,7 @@ const REGIONS := {
 	"metro": {"name": "Metropole", "rect": [-22, 29, 22, 62], "money": 150000, "rep": 1200, "tier": 5, "cost_mult": 2, "event": "Stadtkurs"}}
 ## Platzierbare Gebäude: [Kosten, Tier]
 const PLACEABLE := {"workshop": [3000, 2], "tuner": [8000, 3], "depot": [2500, 3], "factory": [30000, 4], "circuit": [60000, 5]}
-const FEATURE_TIER := {"roundabout": 2, "expressway": 3, "team": 3, "overpass": 4, "car_sales": 4, "series": 5}
+const FEATURE_TIER := {"roundabout": 2, "bridge": 2, "tunnel": 2, "expressway": 3, "priority": 3, "team": 3, "overpass": 4, "car_sales": 4, "series": 5}
 var tier := 1
 var regions := ["hills"]
 var placed: Array = [] # [kind, x, z, name]

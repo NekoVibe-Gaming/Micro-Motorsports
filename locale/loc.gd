@@ -1,0 +1,80 @@
+class_name Loc
+## Lokalisierung (0.9): Deutsche Quelltexte sind Schlüssel, EN hier. build() registriert die Übersetzung beim Start (Settings).
+## n(): Eigennamen mit laufender Nummer ("Werkstatt 2") übersetzen.
+const EN := {
+	" · Baut %d%%": " · Building %d%%", " · Charge %d%%": " · Batch %d%%", " · Tunt %d%%": " · Tuning %d%%",
+	" · Sponsoren: +%d €": " · Sponsors: +%d €", " · Streckenmiete: +%d €": " · Track rent: +%d €",
+	" · Du P%d (+%d €)": " · You P%d (+%d €)",
+	"%s (%s): %s € + %d Ruf · ab Tier %d": "%s (%s): %s € + %d rep · from tier %d",
+	"%s freigeschaltet": "%s unlocked",
+	"%s%s (%s): %s · Sieger %s · Fans %d → %d € · Preisgeld %d € · Ruf %+d\n": "%s%s (%s): %s · Winner %s · Fans %d → %d € · Prize %d € · Rep %+d\n",
+	"%s-Lizenz: %s € + %s Ruf [L]": "%s license: %s € + %s rep [L]",
+	"%s: Punkte klicken, Rechtsklick schließt die Runde": "%s: click points, right-click closes the lap",
+	"Ab Tier %d [L]": "From tier %d [L]", "Abriss [X]": "Demolish [X]", "Ampel [G]": "Traffic light [G]", "Aufträge": "Orders",
+	"Beenden": "Quit", "Bergdorf": "Mountain Village", "Bergrennen": "Hill climb", "Bergring": "Mountain Ring",
+	"Bewertung %.2f · Miete %d €/Woche": "Rating %.2f · Rent %d €/week", "Bewölkt": "Cloudy", "Brücke [B]": "Bridge [B]",
+	"Depot als Puffer bauen": "Build a depot as buffer",
+	"Die Werkstatt baut Rennwagen. Verbinde sie mit der Kartbahn, damit Aufträge (rechts) erfüllt werden.": "The workshop builds race cars. Connect it to the kart track so orders (right) get fulfilled.",
+	"Effekte": "Effects", "Eigene Strecke": "Own Circuit", "Eigene Strecke bauen": "Build your own circuit",
+	"Eigene Strecken (Editor), Rennserie, Sponsoren, Streckenmiete": "Own circuits (editor), race series, sponsors, track rent",
+	"Eine Meisterschaft beenden": "Finish a championship", "Einstellungen": "Settings", "Erst eigene Strecke bauen": "Build your own circuit first",
+	"Erstes Rennen mit eigenem Wagen": "First race with your own car", "Fabrik": "Factory", "Fabrik bauen": "Build a factory",
+	"Fabrik, Wagenverkauf an Städte, Überführung": "Factory, car sales to cities, overpass", "Fortsetzen": "Continue",
+	"Gebirge": "Mountains", "Gesamt": "Master", "Gespeichert": "Saved", "Getunten Wagen ins Rennen schicken": "Send a tuned car to a race",
+	"Gut. Verbinde jetzt auch „Teile Süd“ mit der Werkstatt.": "Good. Now connect \"Parts South\" to the workshop too.",
+	"Hersteller": "Manufacturer", "Hügelland": "Hills", "Hügelstadt": "Hill Town", "Hügelstadt → Kartbahn (Zuschauer)": "Hill Town → Kart Track (spectators)",
+	"Kartbahn": "Kart Track", "Kartrennen": "Kart race", "Kein Layout – Streckeneditor [E]": "No layout – track editor [E]",
+	"Keine offenen Aufträge": "No open orders", "Kreisel [K]": "Roundabout [K]",
+	"Kreisel, Brücke, Tunnel, eigene Werkstatt": "Roundabout, bridge, tunnel, own workshop", "Küste": "Coast",
+	"Küste oder Gebirge freischalten [L]": "Unlock coast or mountains [L]", "Küste und Gebirge freischalten": "Unlock coast and mountains",
+	"Küstenring": "Coast Ring", "Küstenstadt": "Coast Town", "Laden [F9]": "Load [F9]", "Landstraße, Ampel, Transporter": "Road, traffic light, vans",
+	"Langstrecke": "Endurance", "Layout gebaut · Bewertung %.2f · %d €": "Layout built · rating %.2f · %d €",
+	"Layout im Streckeneditor zeichnen [E]": "Draw a layout in the track editor [E]", "Lizenzen [L]": "Licenses [L]", "Meister: %s": "Champion: %s",
+	"Metropole": "Metropolis", "Metropole freischalten": "Unlock the metropolis",
+	"Mit [I] und Klick auf ein Gebäude siehst du Lager und Bedarf.": "Press [I] and click a building to see stock and demand.",
+	"Musik": "Music", "Nebel": "Fog", "Neues Spiel": "New game", "Neustadt": "New Town", "Noch kein Rennen": "No race yet",
+	"Oasenstadt": "Oasis Town", "Prioritätsspur [P]": "Priority lane [P]", "Rallye": "Rally", "Rallyepiste": "Rally Stage", "Regen": "Rain",
+	"Regionen": "Regions", "Rennen auf einer zweiten Strecke": "Race on a second track", "Rennserie": "Race series",
+	"Rennserie planen [L]": "Plan a race series [L]", "Rennstrecke": "Race Track", "Rennwagen": "Race cars", "Ruf %d": "Rep %d",
+	"Saison %d geplant": "Season %d planned", "Saison %d · Runde %d/%d · nächste: %s\n%s": "Season %d · round %d/%d · next: %s\n%s",
+	"Saison planen: %s\n%s €": "Plan season: %s\n%s €", "Schatten": "Shadows", "Schnellstraße [S]": "Expressway [S]", "Sonnig": "Sunny",
+	"Speichern [F5]": "Save [F5]", "Sprache": "Language", "Stadt": "City", "Stadtkurs": "Street circuit",
+	"Staus kosten Zeit. [H] zeigt die Verkehrs-Heatmap.": "Traffic jams cost time. [H] shows the traffic heatmap.",
+	"Steppe": "Steppe", "Steppe freischalten": "Unlock the steppe", "Straße [R]": "Road [R]", "Straßenunterhalt: -%d €": "Road upkeep: -%d €",
+	"Strecke": "Circuit", "Tag/Nacht": "Day/night", "Team-Level 3": "Team level 3", "Teile": "Parts",
+	"Teile Alm": "Parts Alpine", "Teile Hafen": "Parts Harbor", "Teile Hafenviertel": "Parts Docklands", "Teile Nord": "Parts North",
+	"Teile Steppe": "Parts Steppe", "Teile Süd": "Parts South", "Teilelieferant": "Parts Supplier",
+	"Teilelieferant → Werkstatt verbinden": "Connect parts supplier → workshop", "Tier %d freigeschaltet": "Tier %d unlocked",
+	"Tier %d gemeistert!": "Tier %d mastered!", "Tier %d: %s\n%s € + %d Ruf → %s": "Tier %d: %s\n%s € + %d rep → %s",
+	"Tuner & Rennteam": "Tuner & Race Team", "Tuningfirma": "Tuning Shop", "Tuningfirma bauen": "Build a tuning shop",
+	"Tuningfirma, Depot, Schnellstraße, Prioritätsspur, eigenes Team": "Tuning shop, depot, expressway, priority lane, own team",
+	"Tutorial neu starten": "Restart tutorial",
+	"Ungültig: 4–16 Punkte, max. %d Felder von der Strecke, Länge 16–90": "Invalid: 4–16 points, max. %d tiles from the track, length 16–90",
+	"Verkehr [H]": "Traffic [H]", "Vollbild": "Fullscreen", "Wagen": "Cars", "Wagen an eine Stadt verkaufen": "Sell a car to a city",
+	"Warte auf die erste Lieferung. Pünktlich liefern bringt Geld und Ruf.": "Wait for the first delivery. On-time deliveries earn money and reputation.",
+	"Weiter": "Continue", "Werkstatt": "Workshop", "Werkstatt → Kartbahn verbinden": "Connect workshop → kart track",
+	"Werkstatt-Betreiber": "Workshop Owner",
+	"Willkommen! Du lieferst Teile zur Werkstatt und Rennwagen zur Strecke. Ziehe mit [R] eine Straße von „Teile Nord“ zur Werkstatt (Linksklick halten).": "Welcome! You deliver parts to the workshop and race cars to the track. Press [R] and draw a road from \"Parts North\" to the workshop (hold left click).",
+	"Woche %d · %s": "Week %d · %s", "Woche %d · %s: %s · Sieger %s · Fans %d (%d €) · Preisgeld %d € · Ruf %+d": "Week %d · %s: %s · Winner %s · Fans %d (%d €) · Prize %d € · Rep %+d",
+	"Woche %d\n": "Week %d\n", "Wochenbericht": "Weekly report",
+	"Zeit: Leertaste pausiert, [1] [2] [3] ändern das Tempo. Stell auf 2× oder 3×.": "Time: Space pauses, [1] [2] [3] change speed. Set it to 2× or 3×.",
+	"Ziele": "Goals", "Zu teuer: %d €": "Too expensive: %d €", "Zurück": "Back", "Zweite Werkstatt bauen": "Build a second workshop",
+	"[L] öffnet Lizenzen: Mit Geld und Ruf schaltest du Tiers, Gebäude und Regionen frei. Viel Erfolg!": "[L] opens licenses: use money and reputation to unlock tiers, buildings and regions. Good luck!",
+	"\n%s · Starter %d/%d (getunt %d) · Fans %d": "\n%s · Entries %d/%d (tuned %d) · Fans %d", "\nBaut %d%%": "\nBuilding %d%%",
+	"\nLager Teile %d/%d": "\nParts stock %d/%d", "\nLiefert Teile alle %.0fs": "\nDelivers parts every %.0fs",
+	"\nSerie Saison %d · Runde %d/%d · %s": "\nSeries season %d · round %d/%d · %s", "\nStarter %d · Fans %d": "\nEntries %d · Fans %d",
+	"\nTeile %d/%d · Wagen %d%s": "\nParts %d/%d · Cars %d%s", "\nTeile %d/%d · Wagen fertig %d%s": "\nParts %d/%d · Cars ready %d%s",
+	"\nWagen %d · Getunt %d%s": "\nCars %d · Tuned %d%s", "\nZuschauer heute %d/%d": "\nSpectators today %d/%d", "%s %d/%d · %dT": "%s %d/%d · %dd",
+	"kein Starter": "no entry", "Überführung [U]": "Overpass [U]", "Überführung bauen [U]": "Build an overpass [U]", "Überspringen": "Skip",
+	"EVENT-WOCHENENDE": "EVENT WEEKEND", "Mo": "Mon", "Di": "Tue", "Mi": "Wed", "Do": "Thu", "Fr": "Fri", "Sa": "Sat", "So": "Sun",
+	"KI": "AI", "Tunnel [T]": "Tunnel [T]"}
+
+static func build() -> Translation:
+	var t := Translation.new(); t.locale = "en"
+	for k in EN: t.add_message(k, EN[k])
+	return t
+
+static func n(s: String) -> String:
+	var i := s.rfind(" ")
+	if i > 0 and s.substr(i + 1).is_valid_int(): return TranslationServer.translate(s.left(i)) + s.substr(i)
+	return TranslationServer.translate(s)

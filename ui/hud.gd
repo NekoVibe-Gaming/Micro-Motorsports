@@ -31,9 +31,9 @@ var license := PanelContainer.new()
 var license_box := VBoxContainer.new()
 var _sold := 0 # an Städte verkaufte Wagen (Ziel Tier 4)
 ## Werkzeug -> benötigtes Tier
-const TOOL_TIER := {"roundabout": 2, "expressway": 3, "place:workshop": 2, "place:tuner": 3, "place:depot": 3,
+const TOOL_TIER := {"roundabout": 2, "bridge": 2, "tunnel": 2, "priority": 3, "expressway": 3, "place:workshop": 2, "place:tuner": 3, "place:depot": 3,
 	"overpass": 4, "place:factory": 4, "place:circuit": 5, "layout": 5}
-const MODES := ["road", "expressway", "overpass", "roundabout", "demolish", "info", "layout", "place:workshop", "place:tuner", "place:depot", "place:factory", "place:circuit"]
+const MODES := ["road", "expressway", "overpass", "bridge", "tunnel", "priority", "roundabout", "light", "demolish", "info", "layout", "place:workshop", "place:tuner", "place:depot", "place:factory", "place:circuit"]
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -54,14 +54,18 @@ func _ready() -> void:
 	feed.custom_minimum_size.x = 260; rv.add_child(feed)
 	# Unten: Toolbar
 	var bot := _panel(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -12))
-	var tb := HBoxContainer.new(); bot.add_child(tb)
+	var tb := HFlowContainer.new(); tb.custom_minimum_size.x = 1500; tb.alignment = FlowContainer.ALIGNMENT_CENTER; bot.add_child(tb) # 2 Reihen
 	tools.road = _btn(tb, "Straße [R]", func(): set_tool("road"))
 	tools.expressway = _btn(tb, "Schnellstraße [S]", func(): set_tool("expressway"))
 	tools.overpass = _btn(tb, "Überführung [U]", func(): set_tool("overpass"))
+	tools.bridge = _btn(tb, "Brücke [B]", func(): set_tool("bridge"))
+	tools.tunnel = _btn(tb, "Tunnel [T]", func(): set_tool("tunnel"))
+	tools.priority = _btn(tb, "Prioritätsspur [P]", func(): set_tool("priority"))
 	tools.roundabout = _btn(tb, "Kreisel [K]", func(): set_tool("roundabout"))
+	tools.light = _btn(tb, "Ampel [G]", func(): set_tool("light"))
 	for k in ["workshop", "tuner", "depot", "factory", "circuit"]:
-		var names := {"workshop": "Werkstatt", "tuner": "Tuner", "depot": "Depot", "factory": "Fabrik", "circuit": "Strecke"}
-		tools["place:" + k] = _btn(tb, "%s %s €" % [names[k], _fmt(Progress.PLACEABLE[k][0])], func(): set_tool("place:" + k))
+		tools["place:" + k] = _btn(tb, "", func(): set_tool("place:" + k))
+	Settings.changed.connect(_place_labels); _place_labels()
 	tools.layout = _btn(tb, "Editor [E]", func(): set_tool("layout"))
 	tools.demolish = _btn(tb, "Abriss [X]", func(): set_tool("demolish"))
 	tools.info = _btn(tb, "Info [I]", func(): set_tool("info"))
@@ -108,6 +112,10 @@ func _ready() -> void:
 	_rebuild_feed()
 	if SaveSystem.started and SaveSystem.pending.is_empty() and not Settings.tutorial_done: start_tutorial()
 
+func _place_labels() -> void:
+	var names := {"workshop": "Werkstatt", "tuner": "Tuner", "depot": "Depot", "factory": "Fabrik", "circuit": "Strecke"}
+	for k in names: tools["place:" + k].text = "%s %s €" % [tr(names[k]), _fmt(Progress.PLACEABLE[k][0])]
+
 ## Tutorial oben Mitte unter der Statusleiste.
 func start_tutorial() -> void:
 	var r := get_child(0) as Control
@@ -151,7 +159,7 @@ func set_tool(t: String) -> void:
 		var target: Node = selected if selected != null and is_instance_valid(selected) and selected.is_in_group("circuit") else get_tree().get_first_node_in_group("circuit")
 		if target == null: show_toast("Erst eigene Strecke bauen"); return
 		builder.layout_target = target
-		show_toast("%s: Punkte klicken, Rechtsklick schließt die Runde" % target.name)
+		show_toast("%s: Punkte klicken, Rechtsklick schließt die Runde" % Loc.n(target.name))
 	builder.enabled = t != "info"
 	if builder.enabled: builder.mode = t
 	for k in MODES: tools[k].button_pressed = t == k
@@ -188,7 +196,13 @@ func open_settings(title := false) -> void:
 		var sl := HSlider.new(); sl.max_value = 1.0; sl.step = 0.05; sl.value = Settings.vol[b[0]]; sl.name = b[0]
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.focus_mode = Control.FOCUS_NONE
 		sl.value_changed.connect(func(v): Settings.set_value(b[0], v)); row.add_child(sl)
-	for o in [["fullscreen", "Vollbild"], ["vsync", "VSync"], ["shadows", "Schatten"]]:
+	var lr := HBoxContainer.new(); menu_box.add_child(lr)
+	var ll := Label.new(); ll.text = "Sprache"; ll.custom_minimum_size.x = 110; lr.add_child(ll)
+	var ob := OptionButton.new(); ob.name = "lang"; ob.focus_mode = Control.FOCUS_NONE; lr.add_child(ob)
+	for o in [["", "Auto"], ["de", "Deutsch"], ["en", "English"]]: ob.add_item(o[1])
+	ob.selected = ["", "de", "en"].find(Settings.lang)
+	ob.item_selected.connect(func(i): Settings.set_value("lang", ["", "de", "en"][i]); open_settings(title))
+	for o in [["fullscreen", "Vollbild"], ["vsync", "VSync"], ["shadows", "Schatten"], ["daynight", "Tag/Nacht"]]:
 		var cb := CheckBox.new(); cb.text = o[1]; cb.button_pressed = Settings.get(o[0]); cb.focus_mode = Control.FOCUS_NONE; cb.name = o[0]
 		cb.toggled.connect(func(on): Settings.set_value(o[0], on)); menu_box.add_child(cb)
 	_btn(menu_box, "Tutorial neu starten", func():
@@ -238,9 +252,9 @@ func goals(t: int = Progress.tier) -> Array:
 		["Erstes Rennen mit eigenem Wagen", EventManager.player_races > 0],
 		[_lic(2), Progress.tier >= 2]]
 
-static func _lic(t: int) -> String:
+func _lic(t: int) -> String:
 	var d: Array = Progress.TIERS[t - 1]
-	return "%s-Lizenz: %s € + %s Ruf [L]" % [d[0], _fmt(d[1]), _fmt(d[2])]
+	return tr("%s-Lizenz: %s € + %s Ruf [L]") % [tr(d[0]), _fmt(d[1]), _fmt(d[2])]
 
 func toggle_license() -> void:
 	license.visible = not license.visible
@@ -251,32 +265,32 @@ func _rebuild_license() -> void:
 	if not license.visible: return
 	for c in license_box.get_children(): c.queue_free()
 	var h := Label.new(); h.add_theme_font_size_override("font_size", 22)
-	h.text = "Tier %d · %s" % [Progress.tier, Progress.TIERS[Progress.tier - 1][0]]; license_box.add_child(h)
+	h.text = tr("Tier %d · %s") % [Progress.tier, tr(Progress.TIERS[Progress.tier - 1][0])]; license_box.add_child(h)
 	var n := Progress.next_tier()
 	if not n.is_empty():
-		var b := _btn(license_box, "Tier %d: %s\n%s € + %d Ruf → %s" % [Progress.tier + 1, n[0], _fmt(n[1]), n[2], n[3]], func():
+		var b := _btn(license_box, tr("Tier %d: %s\n%s € + %d Ruf → %s") % [Progress.tier + 1, tr(n[0]), _fmt(n[1]), n[2], tr(n[3])], func():
 			if Progress.tier_up(): show_toast("Tier %d freigeschaltet" % Progress.tier))
 		b.disabled = not Progress.can_tier_up()
 	var rh := Label.new(); rh.text = "Regionen"; rh.add_theme_font_size_override("font_size", 20); license_box.add_child(rh)
 	for id in Progress.REGIONS:
 		var r: Dictionary = Progress.REGIONS[id]
 		if Progress.regions.has(id):
-			var l := Label.new(); l.text = "✔ %s (%s)" % [r.name, r.event]; license_box.add_child(l)
+			var l := Label.new(); l.text = "✔ %s (%s)" % [tr(r.name), tr(r.event)]; license_box.add_child(l)
 		else:
-			var b := _btn(license_box, "%s (%s): %s € + %d Ruf · ab Tier %d" % [r.name, r.event, _fmt(r.money), r.rep, r.tier], func():
-				if Progress.unlock(id): show_toast("%s freigeschaltet" % r.name))
+			var b := _btn(license_box, tr("%s (%s): %s € + %d Ruf · ab Tier %d") % [tr(r.name), tr(r.event), _fmt(r.money), r.rep, r.tier], func():
+				if Progress.unlock(id): show_toast("%s freigeschaltet" % tr(r.name)))
 			b.disabled = not Progress.can_unlock(id)
 	if not Progress.has("series"): return
 	var sh := Label.new(); sh.text = "Rennserie"; sh.add_theme_font_size_override("font_size", 20); license_box.add_child(sh)
 	if EventManager.series.is_empty():
 		var cal := series_calendar()
-		var b := _btn(license_box, "Saison planen: %s\n%s €" % [" → ".join(cal), _fmt(EventManager.SERIES_FEE)], func():
+		var b := _btn(license_box, tr("Saison planen: %s\n%s €") % [" → ".join(cal.map(Loc.n)), _fmt(EventManager.SERIES_FEE)], func():
 			if EventManager.start_series(series_calendar()): show_toast("Saison %d geplant" % EventManager.season))
 		b.disabled = cal.size() < 2 or not Economy.can_pay(EventManager.SERIES_FEE) or get_tree().get_nodes_in_group("circuit").is_empty()
 	else:
 		var se := EventManager.series
-		var l := Label.new(); l.text = "Saison %d · Runde %d/%d · nächste: %s\n%s" % [se.season, se.round + 1, se.calendar.size(), EventManager.series_track(),
-			"\n".join(EventManager.standings().slice(0, 5).map(func(e): return "%s  %d" % e))]
+		var l := Label.new(); l.text = tr("Saison %d · Runde %d/%d · nächste: %s\n%s") % [se.season, se.round + 1, se.calendar.size(), EventManager.series_track(),
+			"\n".join(EventManager.standings().slice(0, 5).map(func(e): return "%s  %d" % [Loc.n(e[0]), e[1]]))]
 		license_box.add_child(l)
 
 ## Standard-Kalender: eigene Strecken zuerst, dann Strecken mit höchstem Preisgeld-Faktor, max. 6 Runden.
@@ -307,7 +321,7 @@ func _rebuild_feed() -> void:
 		var row := HBoxContainer.new(); feed.add_child(row)
 		var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(10, 32); dot.color = CARGO[o.cargo][1]; row.add_child(dot)
 		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(v)
-		var l := Label.new(); l.text = "%s → %s  %d/%d" % [CARGO[o.cargo][0], o.to.name, o.delivered, o.amount]; v.add_child(l)
+		var l := Label.new(); l.text = "%s → %s  %d/%d" % [tr(CARGO[o.cargo][0]), Loc.n(o.to.name), o.delivered, o.amount]; v.add_child(l)
 		var bar := ProgressBar.new(); bar.show_percentage = false; bar.custom_minimum_size.y = 6
 		var left := OrderManager.days_left(o)
 		bar.max_value = 6; bar.value = clampi(left, 0, 6)
@@ -319,14 +333,14 @@ func _process(dt: float) -> void:
 	if _t < 0.1: return
 	_t = 0.0
 	money.text = "%s €" % _fmt(Economy.money)
-	rep.text = "Ruf %d" % Economy.reputation
-	date.text = "Woche %d · %s" % [GameClock.day / 7 + 1, WD[GameClock.day % 7]]
+	rep.text = tr("Ruf %d") % Economy.reputation
+	date.text = tr("Woche %d · %s") % [GameClock.day / 7 + 1, tr(WD[GameClock.day % 7])] + " · " + tr(Weather.NAMES[Weather.kind])
 	badge.text = "EVENT-WOCHENENDE" if EventManager.is_weekend() else ""
 	for s in _speed_btns: _speed_btns[s].button_pressed = GameClock.speed == s
 	if selected != null and is_instance_valid(selected): info_label.text = selected.info()
 	var gl := goals(); var txt := ""
-	for g in gl: txt += ("✔ " if g[1] else "○ ") + g[0] + "\n"
-	if gl.all(func(g): return g[1]): txt += "Tier %d gemeistert!" % Progress.tier
+	for g in gl: txt += ("✔ " if g[1] else "○ ") + tr(g[0]) + "\n"
+	if gl.all(func(g): return g[1]): txt += tr("Tier %d gemeistert!") % Progress.tier
 	for k in TOOL_TIER: tools[k].disabled = Progress.tier < TOOL_TIER[k]
 	goals_label.text = txt.strip_edges()
 	_toast_t -= 0.1; toast.visible = _toast_t > 0.0
@@ -349,6 +363,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_K: set_tool("roundabout")
 			KEY_S: set_tool("expressway")
 			KEY_U: set_tool("overpass")
+			KEY_B: set_tool("bridge")
+			KEY_T: set_tool("tunnel")
+			KEY_P: set_tool("priority")
+			KEY_G: set_tool("light")
 			KEY_E: set_tool("layout")
 			KEY_L: toggle_license()
 			KEY_X: set_tool("demolish")

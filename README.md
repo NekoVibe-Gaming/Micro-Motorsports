@@ -14,3 +14,6 @@ M7 (0.7.0-ea): Tier 4 Hersteller (Fabrik, Autotransporter ×3, Wagenverkauf an S
 Regionen Steppe (Rallye) + Metropole (Stadtkurs), Wochenbericht über alle Strecken, Save v4. Balancing per Bot: T2 W5, T3 W17, T4 W33, T5 W55.
 Tests: + manager_test, progression_test (Tier-Korridore). Screenshot: tools/screenshot_m7.gd. EA-Plan: docs/early_access.md.
 0.8: Audio-Autoload (prozedurale Lo-Fi-Musik + SFX, Busse Music/SFX), Settings-Autoload (user://settings.cfg), Einstellungsmenü, Tutorial (ui/tutorial.gd). Test: audio_test.
+0.9: Ampel [G] (T1, Last 60 %, Rotphase hält), Brücke [B] / Tunnel [T] (T2, kreuzungsfrei, Tunnel ohne Gebirgsaufschlag), Prioritätsspur [P] (T3, Event-Wochenende staufrei außer Fans).
+   Fleet-Autoload: Sim-LOD + MultiMesh-Fahrzeuge (2.000 ≈ 4 ms/Frame headless). Weather-Autoload: Tag/Nacht (3 Spieltage), Wetter je Tag (Regen ×0.85, Nebel ×0.92).
+   Lokalisierung: locale/loc.gd (DE-Quelltexte = Schlüssel, EN), Sprache im Einstellungsmenü. Tests: + traffic_test, perf_test. Screenshot: tools/screenshot_09.gd.

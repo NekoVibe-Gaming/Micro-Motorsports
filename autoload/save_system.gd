@@ -48,7 +48,7 @@ func new_game() -> void:
 	get_tree().reload_current_scene()
 
 func reset_world() -> void:
-	GameClock.reset(); Economy.reset(); Progress.reset(); TrafficSim.reset(); OrderManager.orders.clear(); EventManager.player_races = 0
+	GameClock.reset(); Economy.reset(); Progress.reset(); TrafficSim.reset(); Fleet.reset(); OrderManager.orders.clear(); EventManager.player_races = 0
 	EventManager.series = {}; EventManager.season = 0; EventManager.last_week = {}; EventManager.last_report = {}
 	OrderManager.done = 0; OrderManager.expired = 0
 
