@@ -14,7 +14,7 @@ const LIGHT_COST := 80
 const LANES := {"expressway": 2, "overpass": 3, "bridge": 4, "tunnel": 5, "priority": 6}
 const TILE_COST := {2: EXPRESS_PER_TILE, 3: OVERPASS_PER_TILE, 4: 35, 5: 40, 6: 18}
 const FEATURE := {2: "expressway", 3: "overpass", 4: "bridge", 5: "tunnel", 6: "priority"}
-const LIFT := {3: 1.3, 4: 1.5}
+const LIFT := {3: 2.0, 4: 2.2}
 var lights := {} # Vector3i -> Node3D (Mast), Lampen [x-Achse, z-Achse]
 @export var camera: Camera3D
 var enabled := true
@@ -105,7 +105,7 @@ func cost_of(a: Vector3i, b: Vector3i, lanes := 1) -> int:
 	var cost := 0
 	var cells := TrafficSim.segment_cells(a, b)
 	for i in cells.size():
-		if not Progress.is_open(cells[i]): return -1
+		if not Progress.is_open(cells[i]) or (TrafficSim.blocked.has(cells[i]) and not lanes in TrafficSim.CROSSFREE): return -1
 		if i > 0: cost += TILE_COST.get(lanes, COST_PER_TILE) * (1 if lanes == TrafficSim.TUNNEL else Progress.cost_mult(cells[i]))
 	return cost
 
@@ -132,14 +132,14 @@ func build(a: Vector3i, b: Vector3i, free := false, lanes := 1) -> bool:
 			Art.cyl(m, 0.35, 0.45, LIFT[lanes], Vector3(0, -LIFT[lanes] / 2, z * half), Art.PAL.wall, 8)
 	if lanes == TrafficSim.BRIDGE: # Geländer + Fahrbahnrand: aus der Spielkamera gut erkennbar
 		m.material_override = Art.mat(Art.PAL.asphalt.lightened(0.25))
-		for x in [-1.3, 1.3]:
+		for x in [-TrafficSim.ROAD_W / 2, TrafficSim.ROAD_W / 2]:
 			var r := Art.box(m, Vector3(0.18, 0.45, half * 2.0 + 2.5), Vector3(x, 0.25, 0), Art.PAL.wall); r.set_meta("rail", true)
 			var k := Art.box(m, Vector3(0.2, 0.08, half * 2.0 + 2.5), Vector3(x, 0.5, 0), Art.PAL.kerb_r); k.set_meta("rail", true)
 		for z in [-0.2, 0.2]:
 			Art.cyl(m, 0.3, 0.4, LIFT[lanes], Vector3(0, -LIFT[lanes] / 2, z * half), Art.PAL.wall, 8)
 	if lanes == TrafficSim.TUNNEL: # Portale
 		for z in [-1.0, 1.0]:
-			Art.cyl(m, 1.6, 1.8, 1.4, Vector3(0, 0.7, z * half), Art.PAL.rock, 4).rotation.y = PI / 4
+			Art.cyl(m, 3.4, 3.8, 2.8, Vector3(0, 1.4, z * half), Art.PAL.rock, 4).rotation.y = PI / 4
 	TrafficSim.add_road(a, b, lanes)
 	segments.append({"a": a, "b": b, "mesh": m, "lanes": lanes, "cost": cost})
 	return true
@@ -176,10 +176,10 @@ func place_roundabout(c: Vector3i, free := false) -> bool:
 		return false
 	if not free: Economy.add(-ROUNDABOUT_COST)
 	var m := MeshInstance3D.new(); var cm := CylinderMesh.new()
-	cm.top_radius = 2.4; cm.bottom_radius = 2.4; cm.height = 0.12; cm.radial_segments = 16; cm.rings = 1; m.mesh = cm
+	cm.top_radius = TrafficSim.GRID * 0.62; cm.bottom_radius = TrafficSim.GRID * 0.62; cm.height = 0.12; cm.radial_segments = 16; cm.rings = 1; m.mesh = cm
 	m.material_override = _mat; m.position = Vector3(c) * TrafficSim.GRID + Vector3.UP * 0.01
 	var isl := MeshInstance3D.new(); var im := CylinderMesh.new()
-	im.top_radius = 1.1; im.bottom_radius = 1.2; im.height = 0.3; im.radial_segments = 12; im.rings = 1; isl.mesh = im
+	im.top_radius = TrafficSim.GRID * 0.26; im.bottom_radius = TrafficSim.GRID * 0.28; im.height = 0.3; im.radial_segments = 12; im.rings = 1; isl.mesh = im
 	isl.material_override = Art.mat(Art.PAL.grass_dark); isl.position.y = 0.1; m.add_child(isl)
 	add_child(m); rbs[c] = m
 	TrafficSim.set_roundabout(c, true)
@@ -190,7 +190,7 @@ func place_light(c: Vector3i, free := false) -> bool:
 	if lights.has(c) or rbs.has(c) or not TrafficSim.is_road(c) or not (free or (Progress.has("light") and Economy.can_pay(LIGHT_COST))):
 		return false
 	if not free: Economy.add(-LIGHT_COST)
-	var pole := Node3D.new(); pole.position = Vector3(c) * TrafficSim.GRID + Vector3(1.4, 0, 1.4); add_child(pole)
+	var pole := Node3D.new(); pole.position = Vector3(c) * TrafficSim.GRID + Vector3(1, 0, 1) * TrafficSim.ROAD_W * 0.62; add_child(pole); pole.scale = Vector3.ONE * 1.6
 	Art.cyl(pole, 0.25, 0.25, 0.25, Vector3(-0.15, 1.75, 0), Art.PAL.tire, 8) # Lampe x
 	Art.cyl(pole, 0.25, 0.25, 0.25, Vector3(0.15, 1.75, 0), Art.PAL.tire, 8) # Lampe z
 	Art.cyl(pole, 0.08, 0.1, 1.6, Vector3(0, 0.8, 0), Art.PAL.tire, 6)
@@ -224,7 +224,7 @@ func _place_segment(m: MeshInstance3D, a: Vector3i, b: Vector3i, lanes := 1) -> 
 	var pa := Vector3(a) * TrafficSim.GRID
 	var pb := Vector3(b) * TrafficSim.GRID
 	var dist := pa.distance_to(pb)
-	(m.mesh as BoxMesh).size = Vector3(3.4 if lanes == 2 else 2.5, 0.1, dist + 2.5)
+	(m.mesh as BoxMesh).size = Vector3(TrafficSim.ROAD_W * (1.35 if lanes == 2 else 1.0), 0.1, dist + TrafficSim.ROAD_W)
 	for l in m.get_children(): # Mittellinie(n)
 		if l.mesh is BoxMesh and not l.has_meta("rail"): (l.mesh as BoxMesh).size = Vector3(0.14, 0.02, dist); l.position.y = 0.06
 	m.position = (pa + pb) / 2.0 + Vector3.UP * LIFT.get(lanes, 0.0)
@@ -267,6 +267,7 @@ func _rebuild_net() -> void:
 			var p0: Vector3 = j[1] + dd * (e[4] * 0.55) + rr * 0.15
 			_quad(st, p0, p0 + rr * (e[4] / 2.0 - 0.3), 0.12, 0.075, line)
 	_net.mesh = st.commit() if es.size() > 0 else null
+	if get_parent().has_method("clear_trees"): get_parent().clear_trees()
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, hw: float, y: float, col: Color) -> void:
 	var r := (b - a).normalized().cross(Vector3.UP) * hw

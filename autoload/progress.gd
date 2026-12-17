@@ -70,7 +70,7 @@ func unlock(id: String, free := false) -> bool:
 	return true
 
 func can_place(kind: String, c: Vector3i) -> bool:
-	if not PLACEABLE.has(kind) or tier < PLACEABLE[kind][1] or not is_open(c) or not Economy.can_pay(PLACEABLE[kind][0]): return false
+	if not PLACEABLE.has(kind) or tier < PLACEABLE[kind][1] or not is_open(c) or TrafficSim.blocked.has(c) or not Economy.can_pay(PLACEABLE[kind][0]): return false
 	var gap := 5 if kind == "circuit" else 3
 	for b in get_tree().get_nodes_in_group("building"):
 		if maxi(absi(b.cell.x - c.x), absi(b.cell.z - c.z)) < gap: return false

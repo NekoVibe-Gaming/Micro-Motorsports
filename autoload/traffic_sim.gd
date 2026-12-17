@@ -1,7 +1,7 @@
 extends Node
 ## Straßengraph auf Rasterpunkten. Stau: Punkt-Gewicht steigt mit Fahrzeuglast.
 signal network_changed
-const GRID := 4.0
+const GRID := 6.0 # 1.0: größerer Maßstab (vorher 4)
 const OVERPASS := 3 # "lanes"-Code: Überführung verbindet nur ihre Endpunkte (kreuzt andere Straßen ohne Knoten)
 const BRIDGE := 4 # Brücke (Tier 2): kreuzungsfrei wie Überführung, günstiger, 1 Spur
 const TUNNEL := 5 # Tunnel (Tier 2): kreuzungsfrei, unterirdisch, ohne Gebirgs-Aufschlag
@@ -16,6 +16,7 @@ var roundabouts := {} # Vector3i -> true; Kreisverkehr: Last zählt nur 40 %
 var wide := {} # Vector3i -> Anzahl Schnellstraßen-Segmente (2 Spuren: Last zählt 50 %)
 var lights := {} # Vector3i -> true; Ampel: Last zählt 60 %, Fahrzeuge warten bei Rot (Phase je Achse)
 var prio := {} # Vector3i -> Anzahl Prioritätsspur-Segmente
+var blocked := {} # Vector3i -> true; Rennstrecken-Flächen (kein Straßenbau)
 var ground := {} # Vector2i Kante -> Anzahl ebenerdiger Segmente (für das Straßen-Mesh)
 var _lt := 0.0
 ## Fahrspuren (Rechtsverkehr): Fahrzeuge fahren rechts der Mittellinie, Abbiegen als Bogen.

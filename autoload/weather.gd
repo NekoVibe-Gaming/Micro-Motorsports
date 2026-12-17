@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 	var sky := NIGHT_SKY.lerp(_base_sky.lerp(GREY_SKY, 1.0 - dim), dl)
 	_env.background_color = _env.background_color.lerp(sky, w)
 	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, lerpf(0.55, 0.3, dl), w)
-	_env.ambient_light_color = Color(0.85, 0.82, 0.95).lerp(Color(0.76, 0.74, 0.84), 1.0 - dl)
+	_env.ambient_light_color = Color(0.86, 0.87, 0.92).lerp(Color(0.62, 0.64, 0.80), 1.0 - dl)
 	_env.fog_enabled = kind == "fog"
 	_env.fog_light_color = sky; _env.fog_light_energy = 0.6; _env.fog_density = 0.004
 	_rain.emitting = kind == "rain"

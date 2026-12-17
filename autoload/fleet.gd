@@ -1,7 +1,7 @@
 extends Node
 ## Sim-LOD für ~2.000 Fahrzeuge: eine Schleife statt _process je Fahrzeug. Fahrzeuge weiter als LOD_DIST von der Kamera
 ## ticken nur jeden LOD_STEP-ten Frame (mit aufgelaufener dt). Darstellung: ein MultiMesh je Fahrzeugtyp (Vertex-Farben).
-const LOD_DIST := 90.0
+const LOD_DIST := 140.0
 const LOD_STEP := 4
 var vehicles: Array = []
 var last_ms := 0.0 # Dauer des letzten Ticks (Performance-Test)
@@ -79,16 +79,5 @@ func _make(cargo: String) -> MultiMeshInstance3D:
 	add_child(mi)
 	return mi
 
-## Fügt die Primitive aus Art.vehicle zu einem Mesh mit Vertex-Farben zusammen (Toon-Shader nutzt COLOR).
 static func mesh_for(cargo: String) -> ArrayMesh:
-	var tmp := Node3D.new(); Art.vehicle(tmp, cargo)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for m in tmp.get_children():
-		var col: Color = m.material_override.get_shader_parameter("albedo")
-		var a: Array = m.mesh.surface_get_arrays(0)
-		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var xf: Transform3D = m.transform
-		for k in a[Mesh.ARRAY_INDEX]:
-			st.set_color(col); st.set_normal((xf.basis * ns[k]).normalized()); st.add_vertex(xf * vs[k])
-	tmp.free()
-	return st.commit()
+	return Art.merged(func(n): Art.vehicle(n, cargo))

@@ -5,11 +5,12 @@ signal arrived
 const BASE_SPEED := 9.0
 const STOP_LOOK := 1.4 # Haltelinie: Blick so weit voraus in den Ampelknoten
 const ACCEL := 6.0
-const LENGTH := {"parts": 2.6, "truck": 4.2, "kart": 3.4, "racecar": 4.6, "carrier": 5.0, "fan": 2.2}
+const LENGTH := {"parts": 3.3, "truck": 5.3, "kart": 5.0, "racecar": 6.6, "carrier": 7.2, "fan": 2.5}
 var path: PackedVector3Array # Knotenpfad
 var cargo := "parts"
 var acc := 0.0 # aufgelaufene dt (LOD)
 var length := 2.6
+var load := 1 # Ladung (Teile/Wagen) – Anzeige
 var speed := 0.0
 var wait := 0.0 # Zeit im Stillstand hinter Vordermann (Deadlock-Schutz)
 var lane: PackedVector3Array
@@ -18,7 +19,7 @@ var _i := 1
 func _ready() -> void:
 	add_to_group("vehicle")
 	lane = TrafficSim.lane_path(path)
-	length = LENGTH.get(cargo, 2.6)
+	length = LENGTH.get(cargo.trim_suffix("_t"), 2.6)
 	position = lane[0] + Vector3.UP * 0.08
 	if lane.size() > 1: basis = Basis.looking_at(lane[1] - lane[0], Vector3.UP)
 	TrafficSim.add_load(position, 1)

@@ -1,17 +1,17 @@
 class_name Art
 ## M4 Style-Pass: Pastellpalette, Toon-Material, Low-Poly-Dioramen aus Primitiven (keine externen Assets).
 const PAL := {
-	"grass": Color(0.50, 0.70, 0.45), "grass_dark": Color(0.42, 0.62, 0.40), "asphalt": Color(0.38, 0.39, 0.45),
-	"line": Color(0.97, 0.95, 0.88), "wall": Color(0.97, 0.93, 0.85), "roof": Color(0.88, 0.48, 0.45),
-	"wood": Color(0.72, 0.55, 0.40), "leaf": Color(0.42, 0.68, 0.48), "leaf2": Color(0.58, 0.76, 0.45),
-	"supplier": Color(0.98, 0.70, 0.42), "workshop": Color(0.48, 0.72, 0.95), "track": Color(0.93, 0.45, 0.52),
-	"city": Color(0.96, 0.90, 0.78), "parts": Color(0.99, 0.84, 0.40), "car": Color(0.93, 0.36, 0.40),
-	"fan": Color(0.52, 0.66, 0.96), "glass": Color(0.72, 0.86, 0.95), "tire": Color(0.22, 0.22, 0.26),
-	"sky": Color(0.78, 0.88, 0.96), "kerb_r": Color(0.92, 0.35, 0.35),
-	"tuner": Color(0.70, 0.56, 0.92), "depot": Color(0.62, 0.80, 0.70), "car_t": Color(0.70, 0.45, 0.95),
-	"sand": Color(0.96, 0.88, 0.68), "water": Color(0.50, 0.76, 0.92), "rock": Color(0.68, 0.66, 0.70), "snow": Color(0.97, 0.97, 1.0),
-	"cloud": Color(1.0, 1.0, 1.0), "factory": Color(0.95, 0.62, 0.55), "steppe": Color(0.86, 0.78, 0.55),
-	"metro": Color(0.78, 0.78, 0.82), "walk": Color(0.86, 0.84, 0.80), "lane_y": Color(0.98, 0.82, 0.35), "tower": Color(0.70, 0.78, 0.90),
+	"grass": Color(0.40, 0.66, 0.30), "grass_dark": Color(0.32, 0.56, 0.26), "asphalt": Color(0.27, 0.27, 0.29),
+	"line": Color(0.96, 0.96, 0.94), "wall": Color(0.94, 0.92, 0.88), "roof": Color(0.86, 0.30, 0.26),
+	"wood": Color(0.72, 0.55, 0.40), "leaf": Color(0.22, 0.55, 0.30), "leaf2": Color(0.48, 0.72, 0.28),
+	"supplier": Color(0.98, 0.58, 0.18), "workshop": Color(0.20, 0.52, 0.92), "track": Color(0.90, 0.22, 0.28),
+	"city": Color(0.96, 0.90, 0.78), "parts": Color(0.99, 0.80, 0.20), "car": Color(0.90, 0.16, 0.20),
+	"fan": Color(0.30, 0.56, 0.95), "glass": Color(0.30, 0.42, 0.55), "tire": Color(0.13, 0.13, 0.15),
+	"sky": Color(0.56, 0.76, 0.96), "kerb_r": Color(0.88, 0.16, 0.16),
+	"tuner": Color(0.55, 0.32, 0.90), "depot": Color(0.30, 0.70, 0.55), "car_t": Color(0.58, 0.24, 0.92),
+	"sand": Color(0.95, 0.84, 0.58), "water": Color(0.22, 0.58, 0.86), "rock": Color(0.56, 0.55, 0.58), "snow": Color(0.97, 0.97, 1.0),
+	"cloud": Color(1.0, 1.0, 1.0), "factory": Color(0.92, 0.42, 0.30), "steppe": Color(0.82, 0.70, 0.42),
+	"metro": Color(0.78, 0.78, 0.82), "walk": Color(0.70, 0.70, 0.68), "runoff": Color(0.52, 0.74, 0.36), "lane_y": Color(0.98, 0.82, 0.35), "tower": Color(0.70, 0.78, 0.90),
 }
 const TOON := preload("res://shaders/toon.gdshader")
 static var _mats := {}
@@ -67,17 +67,16 @@ static func building(p: Node3D, kind: String) -> void:
 			box(p, Vector3(1.2, 1.2, 0.1), Vector3(0.7, 0.8, 0.82), base.darkened(0.15))
 			box(p, Vector3(3.4, 0.25, 2.4), Vector3(0, 2.1, -0.3), base)
 			cyl(p, 0.15, 0.15, 1.0, Vector3(1.2, 2.6, -1.0), PAL.tire, 6)
-		"track":
-			box(p, Vector3(8.0, 0.2, 5.4), Vector3(0, 0.1, 0), PAL.grass_dark)
-			box(p, Vector3(7.0, 0.12, 0.9), Vector3(0, 0.26, -1.8), PAL.asphalt)
-			box(p, Vector3(7.0, 0.12, 0.9), Vector3(0, 0.26, 1.8), PAL.asphalt)
-			box(p, Vector3(0.9, 0.12, 4.5), Vector3(-3.1, 0.26, 0), PAL.asphalt)
-			box(p, Vector3(0.9, 0.12, 4.5), Vector3(3.1, 0.26, 0), PAL.asphalt)
-			for i in 7:
-				box(p, Vector3(0.5, 0.14, 0.15), Vector3(-3.0 + i, 0.27, -1.3), PAL.kerb_r if i % 2 == 0 else PAL.line)
-			box(p, Vector3(3.0, 0.8, 0.9), Vector3(0, 0.6, 0), PAL.wall) # Tribüne
-			roof(p, Vector3(3.2, 0.5, 1.0), Vector3(0, 1.25, 0), base)
-			box(p, Vector3(0.1, 1.2, 0.1), Vector3(2.0, 0.8, -1.8), PAL.line)
+		"track": # Fahrerlager: Boxengebäude, Tribüne, Fahnen (Strecke selbst: circuit_mesh)
+			box(p, Vector3(5.0, 0.2, 4.0), Vector3(0, 0.1, 0), PAL.walk)
+			box(p, Vector3(4.0, 1.2, 1.4), Vector3(0, 0.8, -1.1), PAL.wall)
+			for i in 4: box(p, Vector3(0.8, 0.8, 0.05), Vector3(-1.5 + i, 0.6, -0.38), PAL.tire)
+			box(p, Vector3(4.2, 0.15, 1.6), Vector3(0, 1.48, -1.1), base)
+			for i in 3: box(p, Vector3(3.6, 0.3, 0.45), Vector3(0, 0.25 + i * 0.3, 0.8 + i * 0.4), PAL.wall.darkened(0.05 * i))
+			roof(p, Vector3(3.8, 0.35, 1.5), Vector3(0, 1.5, 1.2), base)
+			for x in [-2.2, 2.2]:
+				box(p, Vector3(0.06, 2.0, 0.06), Vector3(x, 1.0, 1.7), PAL.line)
+				box(p, Vector3(0.6, 0.4, 0.04), Vector3(x + 0.3, 1.8, 1.7), PAL.kerb_r)
 		"tuner":
 			box(p, Vector3(4.2, 0.2, 3.4), Vector3(0, 0.1, 0), base.lightened(0.3))
 			box(p, Vector3(3.0, 1.4, 2.2), Vector3(0, 0.9, -0.3), PAL.wall)
@@ -107,25 +106,120 @@ static func building(p: Node3D, kind: String) -> void:
 				house(p, spots[i], 0.9 + 0.25 * (i % 2), PAL.wall, roofs[i])
 			box(p, Vector3(1.0, 3.2, 1.0), Vector3(0, 1.6, 0), Color(0.85, 0.88, 0.95))
 
-## Kleiner Spielzeugwagen (überproportionierte Räder). cargo bestimmt Form/Farbe.
+## Rennstrecke als Band entlang der Kurve: Auslauf (hell), Curbs rot/weiß, Asphalt, Start/Ziel kariert. Vertex-Farben.
+static func circuit_mesh(cv: Curve3D, w: float) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
+	var len := cv.get_baked_length()
+	var n := int(len / 1.0)
+	var pts := []; var rs := []
+	for i in n:
+		var o := len * i / n
+		var p := cv.sample_baked(o); var q := cv.sample_baked(fmod(o + 0.5, len))
+		pts.append(p); rs.append((q - p).normalized().cross(Vector3.UP))
+	var bands := [[-w / 2 - 4.0, w / 2 + 4.0, 0.04, PAL.runoff], [-w / 2 - 0.7, w / 2 + 0.7, 0.07, Color.WHITE], [-w / 2, w / 2, 0.1, PAL.asphalt.darkened(0.1)]]
+	for bd in bands:
+		for i in n:
+			var j := (i + 1) % n
+			var col: Color = bd[3]
+			if col == Color.WHITE: col = PAL.kerb_r if (i / 2) % 2 == 0 else PAL.line
+			st.set_color(col)
+			var v := [pts[i] + rs[i] * bd[0], pts[j] + rs[j] * bd[0], pts[j] + rs[j] * bd[1], pts[i] + rs[i] * bd[1]]
+			for k in [0, 1, 2, 0, 2, 3]: st.add_vertex(v[k] + Vector3.UP * bd[2])
+	for c in 8: # Start/Ziel
+		for r in 2:
+			st.set_color(PAL.line if (c + r) % 2 == 0 else PAL.tire)
+			var x0 := -w / 2 + w * c / 8.0; var x1 := -w / 2 + w * (c + 1) / 8.0
+			var p: Vector3 = pts[0]; var f: Vector3 = (pts[1] - pts[0]).normalized() * 0.6; var rr: Vector3 = rs[0]
+			var v := [p + rr * x0 + f * r, p + rr * x0 + f * (r + 1), p + rr * x1 + f * (r + 1), p + rr * x1 + f * r]
+			for k in [0, 1, 2, 0, 2, 3]: st.add_vertex(v[k] + Vector3.UP * 0.12)
+	return st.commit()
+
+## Mehrere Primitive (build(node)) zu einem Mesh mit Vertex-Farben zusammenfassen (Toon-Shader nutzt COLOR).
+static func merged(build: Callable) -> ArrayMesh:
+	var tmp := Node3D.new(); build.call(tmp)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for m in tmp.get_children():
+		var col: Color = m.material_override.get_shader_parameter("albedo")
+		var a: Array = m.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var xf: Transform3D = m.transform
+		for k in a[Mesh.ARRAY_INDEX]:
+			st.set_color(col); st.set_normal((xf.basis * ns[k]).normalized()); st.add_vertex(xf * vs[k])
+	tmp.free()
+	return st.commit()
+
+## 1.0 Fahrzeuge (vorne = -Z, ~1,5 m breit). cargo: parts (Transporter), truck (LKW), kart (Pickup + Anhänger mit Kart),
+## racecar (Renntransporter mit Rennwagen), carrier (Autotransporter Fabrik), fan (PKW). Suffix _t = getunt (lila Lackierung).
 static func vehicle(p: Node3D, cargo: String) -> void:
-	var c: Color = PAL.get(cargo, PAL.parts)
-	match cargo:
-		"parts": # Transporter
-			box(p, Vector3(1.0, 0.7, 1.9), Vector3(0, 0.55, 0), c)
-			box(p, Vector3(0.95, 0.35, 0.5), Vector3(0, 0.8, -0.65), PAL.glass)
-		"car", "car_t": # Autotransporter mit Rennwagen (getunt = lila)
-			box(p, Vector3(1.2, 0.3, 3.0), Vector3(0, 0.4, 0), PAL.wall)
-			box(p, Vector3(0.9, 0.3, 1.5), Vector3(0, 0.7, 0.4), c)
-			box(p, Vector3(1.1, 0.7, 0.8), Vector3(0, 0.75, -1.1), PAL.workshop)
-		"carrier": # Autotransporter der Fabrik (3 Wagen)
-			box(p, Vector3(1.2, 0.3, 3.6), Vector3(0, 0.4, 0.2), PAL.wall)
-			for i in 3: box(p, Vector3(0.9, 0.3, 0.95), Vector3(0, 0.7 + (0.35 if i == 1 else 0.0), 1.3 - i * 1.0), PAL.car)
-			box(p, Vector3(1.1, 0.8, 0.8), Vector3(0, 0.8, -1.5), PAL.factory)
-		_: # Zuschauer-PKW
-			box(p, Vector3(0.8, 0.4, 1.4), Vector3(0, 0.4, 0), c)
-			box(p, Vector3(0.7, 0.3, 0.7), Vector3(0, 0.75, 0.05), PAL.glass)
-	for z in [-0.5, 0.5]:
-		for x in [-0.45, 0.45]:
-			var w := cyl(p, 0.24, 0.24, 0.18, Vector3(x, 0.24, z), PAL.tire, 8)
+	var tuned := cargo.ends_with("_t")
+	var k := cargo.trim_suffix("_t")
+	var livery: Color = PAL.car_t if tuned else PAL.car
+	match k:
+		"parts":
+			box(p, Vector3(1.5, 1.4, 2.4), Vector3(0, 1.0, 0.35), PAL.parts)
+			box(p, Vector3(1.45, 1.0, 0.8), Vector3(0, 0.8, -1.2), PAL.wall)
+			box(p, Vector3(1.3, 0.45, 0.05), Vector3(0, 1.05, -1.61), PAL.glass)
+			_wheels(p, [-1.0, 1.0], 0.7)
+		"truck":
+			box(p, Vector3(1.6, 1.5, 1.3), Vector3(0, 1.15, -1.95), PAL.supplier)
+			box(p, Vector3(1.45, 0.5, 0.05), Vector3(0, 1.45, -2.61), PAL.glass)
+			box(p, Vector3(1.7, 1.9, 3.4), Vector3(0, 1.45, 0.6), PAL.wall)
+			box(p, Vector3(1.72, 0.25, 3.42), Vector3(0, 0.6, 0.6), PAL.parts)
+			_wheels(p, [-1.9, 0.6, 1.7], 0.78)
+		"kart":
+			box(p, Vector3(1.5, 0.6, 2.6), Vector3(0, 0.75, -1.2), PAL.workshop)
+			box(p, Vector3(1.4, 0.6, 1.2), Vector3(0, 1.3, -1.6), PAL.workshop.lightened(0.15))
+			box(p, Vector3(1.3, 0.4, 0.05), Vector3(0, 1.35, -2.21), PAL.glass)
+			box(p, Vector3(0.1, 0.1, 0.6), Vector3(0, 0.5, 0.3), PAL.tire) # Deichsel
+			box(p, Vector3(1.4, 0.12, 1.9), Vector3(0, 0.55, 1.5), PAL.rock)
+			kart_model(p, livery, Vector3(0, 0.62, 1.5))
+			_wheels(p, [-2.0, -0.5], 0.7); _wheels(p, [1.5], 0.75, 0.3)
+		"racecar":
+			box(p, Vector3(1.7, 1.9, 1.7), Vector3(0, 1.3, -2.3), PAL.wall)
+			box(p, Vector3(1.72, 0.3, 1.72), Vector3(0, 0.6, -2.3), livery)
+			box(p, Vector3(1.55, 0.55, 0.05), Vector3(0, 1.65, -3.16), PAL.glass)
+			box(p, Vector3(1.6, 0.18, 4.2), Vector3(0, 0.6, 0.8), PAL.rock)
+			racecar_model(p, livery, Vector3(0, 0.7, 0.9))
+			_wheels(p, [-2.4, 0.4, 2.2], 0.82)
+		"carrier":
+			box(p, Vector3(1.6, 1.5, 1.3), Vector3(0, 1.15, -2.9), PAL.factory)
+			box(p, Vector3(1.45, 0.5, 0.05), Vector3(0, 1.45, -3.56), PAL.glass)
+			box(p, Vector3(1.6, 0.18, 5.0), Vector3(0, 0.6, 0.4), PAL.rock)
+			box(p, Vector3(1.6, 0.12, 4.0), Vector3(0, 1.6, 0.9), PAL.rock)
+			for z in [-1.4, 0.4, 2.2]: box(p, Vector3(1.2, 0.5, 1.6), Vector3(0, 0.95, z), PAL.car)
+			for z in [0.0, 1.8]: box(p, Vector3(1.2, 0.5, 1.6), Vector3(0, 1.95, z), livery)
+			_wheels(p, [-3.0, 1.6, 2.6], 0.78)
+		_:
+			box(p, Vector3(1.4, 0.6, 2.3), Vector3(0, 0.6, 0), PAL.fan)
+			box(p, Vector3(1.3, 0.5, 1.3), Vector3(0, 1.1, 0.2), PAL.fan.lightened(0.2))
+			box(p, Vector3(1.32, 0.35, 1.0), Vector3(0, 1.1, 0.15), PAL.glass)
+			_wheels(p, [-0.75, 0.75], 0.68)
+
+static func _wheels(p: Node3D, zs: Array, x: float, r := 0.38) -> void:
+	for z in zs:
+		for sx in [-x, x]:
+			var w := cyl(p, r, r, 0.28, Vector3(sx, r, z), PAL.tire, 10)
 			w.rotation.z = PI / 2
+
+## Kart (≈1,2 × 1,9 m): Chassis, Sitz, Fahrer mit Helm, breite Räder. Auch für sichtbare Rennen.
+static func kart_model(p: Node3D, c: Color, at := Vector3.ZERO) -> void:
+	box(p, Vector3(1.1, 0.12, 1.7), at + Vector3(0, 0.18, 0), PAL.tire)
+	box(p, Vector3(1.0, 0.18, 0.4), at + Vector3(0, 0.25, -0.7), c)
+	box(p, Vector3(0.5, 0.4, 0.4), at + Vector3(0, 0.4, 0.25), c)
+	cyl(p, 0.17, 0.17, 0.3, at + Vector3(0, 0.8, 0.15), c.lightened(0.5), 10)
+	for z in [-0.6, 0.6]:
+		for sx in [-0.55, 0.55]:
+			var w := cyl(p, 0.16, 0.16, 0.2, at + Vector3(sx, 0.16, z), PAL.tire, 8); w.rotation.z = PI / 2
+
+## Kleiner Rennwagen (≈1,6 × 3,4 m): Keilnase, Cockpit, Heckflügel.
+static func racecar_model(p: Node3D, c: Color, at := Vector3.ZERO) -> void:
+	box(p, Vector3(1.4, 0.35, 3.2), at + Vector3(0, 0.4, 0), c)
+	box(p, Vector3(1.0, 0.2, 0.9), at + Vector3(0, 0.38, -1.9), c.lightened(0.15))
+	box(p, Vector3(0.6, 0.35, 0.9), at + Vector3(0, 0.75, 0.1), PAL.tire)
+	cyl(p, 0.18, 0.18, 0.3, at + Vector3(0, 0.95, 0.05), PAL.wall, 10)
+	box(p, Vector3(1.5, 0.08, 0.45), at + Vector3(0, 1.05, 1.45), c.darkened(0.2))
+	for sx in [-0.55, 0.55]: box(p, Vector3(0.06, 0.45, 0.3), at + Vector3(sx, 0.8, 1.45), PAL.tire)
+	box(p, Vector3(1.6, 0.06, 0.4), at + Vector3(0, 0.3, -2.25), c.darkened(0.2))
+	for z in [-1.1, 1.0]:
+		for sx in [-0.75, 0.75]:
+			var w := cyl(p, 0.3, 0.3, 0.3, at + Vector3(sx, 0.3, z), PAL.tire, 10); w.rotation.z = PI / 2

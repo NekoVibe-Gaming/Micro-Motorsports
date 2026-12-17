@@ -22,16 +22,16 @@ func _initialize() -> void:
 	await process_frame
 	c.call("cloud removed", not main.has_node("Cloud_coast") and main.has_node("Cloud_mountain"))
 	c.call("mountain locked", not rb.build(Vector3i(0,0,-10), Vector3i(0,0,-24)))
-	c.call("workshop2", main.place_building("workshop", Vector3i(38,0,4)) != null)
-	c.call("no overlap", main.place_building("workshop", Vector3i(39,0,5)) == null)
-	c.call("no express t2", not rb.build(Vector3i(38,0,4), Vector3i(44,0,4), false, 2))
+	c.call("workshop2", main.place_building("workshop", Vector3i(38,0,-5)) != null)
+	c.call("no overlap", main.place_building("workshop", Vector3i(39,0,-4)) == null)
+	c.call("no express t2", not rb.build(Vector3i(38,0,-5), Vector3i(44,0,-5), false, 2))
 	c.call("tier3", PR.tier_up() and PR.tier == 3)
 	c.call("tuner", main.place_building("tuner", Vector3i(6,0,-2)) != null)
 	c.call("depot", main.place_building("depot", Vector3i(-2,0,-6)) != null)
-	for r in [[-8,-4,2,0], [-7,5,2,0], [2,0,6,-2], [6,-2,10,6], [0,12,10,6], [-8,-4,-2,-6], [-2,-6,2,0], [34,-8,38,4], [36,16,44,4]]:
+	for r in [[-8,-4,2,0], [-7,5,2,0], [2,0,6,-2], [6,-2,10,6], [0,12,10,6], [-8,-4,-2,-6], [-2,-6,2,0], [34,-8,38,-5], [36,16,46,16], [46,16,46,4], [46,4,44,4], [44,-5,44,4]]:
 		c.call("road %s" % [r], rb.build(Vector3i(r[0],0,r[1]), Vector3i(r[2],0,r[3])))
 	var m0: int = EC.money
-	c.call("express", rb.build(Vector3i(38,0,4), Vector3i(44,0,4), false, 2) and EC.money == m0 - 150 and root.get_node("TrafficSim").wide.size() == 7)
+	c.call("express", rb.build(Vector3i(38,0,-5), Vector3i(44,0,-5), false, 2) and EC.money == m0 - 150 and root.get_node("TrafficSim").wide.size() == 7)
 	var reports := []
 	EM.race_finished.connect(func(r): reports.append(r); print("RACE ", EM.report_text(), " tuned=", r.tuned))
 	GC.speed = 10.0

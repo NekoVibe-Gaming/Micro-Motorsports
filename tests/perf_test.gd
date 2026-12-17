@@ -1,6 +1,6 @@
 extends SceneTree
-## 0.9 Sim-LOD: 2.000 Fahrzeuge auf 40×40-Raster. Budget: Fleet-Tick (Sim + MultiMesh) im Mittel < BUDGET_MS.
-const N := 2000
+## 1.0 Sim-LOD (Spurfolge + Abstand): 600 Fahrzeuge auf 40×40-Raster. Budget: Fleet-Tick (Sim + MultiMesh) im Mittel < BUDGET_MS.
+const N := 600
 const BUDGET_MS := 8.0
 func _initialize() -> void:
 	var TS = root.get_node("TrafficSim"); var FL = root.get_node("Fleet"); var GC = root.get_node("GameClock")

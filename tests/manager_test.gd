@@ -16,17 +16,17 @@ func _initialize() -> void:
 	EC.add(2000000, 3000)
 	c.call("no overpass t1", not rb.build(Vector3i(-20,0,-10), Vector3i(-12,0,-10), false, 3))
 	for i in 2: PR.tier_up()
-	c.call("no factory t3", main.place_building("factory", Vector3i(-36,0,4)) == null)
+	c.call("no factory t3", main.place_building("factory", Vector3i(-36,0,0)) == null)
 	c.call("tier4", PR.tier_up() and PR.tier == 4)
 	c.call("no metro t4", not PR.unlock("metro"))
 	c.call("steppe", PR.unlock("steppe") and main.has_node("Rallyepiste") and main.has_node("Oasenstadt"))
-	c.call("factory", main.place_building("factory", Vector3i(-36,0,4)) != null)
+	c.call("factory", main.place_building("factory", Vector3i(-36,0,0)) != null)
 	# Überführung über eine Nord-Süd-Straße: keine Verbindung am Kreuzungspunkt
 	c.call("road under", rb.build(Vector3i(-16,0,-14), Vector3i(-16,0,-6)))
 	var m0: int = EC.money
 	c.call("overpass", rb.build(Vector3i(-20,0,-10), Vector3i(-12,0,-10), false, 3) and EC.money == m0 - 480)
 	c.call("overpass no junction", TS.route(Vector3i(-20,0,-10), Vector3i(-16,0,-14)).size() == 0 and TS.route(Vector3i(-20,0,-10), Vector3i(-12,0,-10)).size() == 2)
-	for r in [[-40,-6,-36,4], [-36,4,-32,20], [-36,4,-46,10], [-32,20,-46,10]]:
+	for r in [[-40,-6,-36,0], [-36,0,-50,0], [-50,0,-50,10], [-50,10,-46,10], [-36,0,-26,0], [-26,0,-26,20], [-26,20,-32,20]]:
 		c.call("road %s" % [r], rb.build(Vector3i(r[0],0,r[1]), Vector3i(r[2],0,r[3])))
 	c.call("tier5", PR.tier_up() and PR.tier == 5)
 	c.call("metro", PR.unlock("metro") and main.has_node("Stadtkurs"))
