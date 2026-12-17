@@ -6,8 +6,8 @@ uniform float rim = 0.18;
 
 void fragment() {
 	ALBEDO = albedo.rgb * COLOR.rgb;
-	ROUGHNESS = 0.6;
-	SPECULAR = 0.1;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 }
 
 void light() {
@@ -18,6 +18,4 @@ void light() {
 	DIFFUSE_LIGHT += lit * LIGHT_COLOR / PI;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * rim * s;
 	DIFFUSE_LIGHT += vec3(r) * LIGHT_COLOR / PI;
-	vec3 h = normalize(LIGHT + VIEW);
-	SPECULAR_LIGHT += smoothstep(0.97, 0.99, dot(NORMAL, h)) * 0.12 * LIGHT_COLOR * ATTENUATION;
 }

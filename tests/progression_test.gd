@@ -19,22 +19,22 @@ func _initialize() -> void:
 	EM.rng.seed = 3; root.get_node("Telemetry").enabled = false
 	main.get_node("HUD").close_menu(); rb = main.get_node("RoadBuilder")
 	_roads([[-8,-4,2,0], [-7,5,2,0], [2,0,10,6], [0,12,10,6]])
-	var COAST := [[34,-8,38,4], [36,16,44,4], [38,4,44,4]]
+	var COAST := [[34,-8,38,-5], [36,16,46,16], [46,16,46,4], [46,4,44,4], [38,-5,44,-5], [44,-5,44,4]]
 	var T3B := [[2,0,6,-2], [6,-2,10,6], [-8,-4,-2,-6], [-2,-6,2,0]]
-	var MTN := [[-12,-30,-4,-30], [-4,-30,4,-34], [12,-46,4,-34]]
+	var MTN := [[-12,-30,-4,-30], [-4,-30,4,-34], [12,-46,2,-46], [2,-46,2,-34], [2,-34,4,-34]]
 	var FAC := [[-8,-4,-14,0], [-7,5,-14,0], [-14,0,0,12]]
-	var STP := [[-40,-6,-36,4], [-36,4,-32,20], [-36,4,-46,10], [-32,20,-46,10]]
+	var STP := [[-40,-6,-36,0], [-36,0,-50,0], [-50,0,-50,10], [-50,10,-46,10], [-36,0,-26,0], [-26,0,-26,20], [-26,20,-32,20]]
 	var CIR := [[0,12,-14,20]]
 	## Schritte in Reihenfolge: [Name, Kosten-Reserve, Aktion]
 	var steps := [
 		["tier2", func(): return PR.tier_up()],
-		["coast", func(): return EC.money >= 4000 + 3000 + _cost(COAST) and PR.unlock("coast") and main.place_building("workshop", Vector3i(38,0,4)) != null and (func(): _roads(COAST); return true).call()],
+		["coast", func(): return EC.money >= 4000 + 3000 + _cost(COAST) and PR.unlock("coast") and main.place_building("workshop", Vector3i(38,0,-5)) != null and (func(): _roads(COAST); return true).call()],
 		["tier3", func(): return PR.tier_up()],
 		["tuner+depot", func(): return EC.money >= 10500 + _cost(T3B) and main.place_building("tuner", Vector3i(6,0,-2)) != null and main.place_building("depot", Vector3i(-2,0,-6)) != null and (func(): _roads(T3B); return true).call()],
 		["mountain", func(): return EC.money >= 15000 + _cost(MTN) and PR.unlock("mountain") and main.place_building("workshop", Vector3i(-4,0,-30)) != null and (func(): _roads(MTN); return true).call()],
 		["tier4", func(): return PR.tier_up()],
 		["factory", func(): return EC.money >= 30000 + _cost(FAC) and main.place_building("factory", Vector3i(-14,0,0)) != null and (func(): _roads(FAC); return true).call()],
-		["steppe", func(): return EC.money >= 43000 + _cost(STP) and PR.unlock("steppe") and main.place_building("workshop", Vector3i(-36,0,4)) != null and (func(): _roads(STP); return true).call()],
+		["steppe", func(): return EC.money >= 43000 + _cost(STP) and PR.unlock("steppe") and main.place_building("workshop", Vector3i(-36,0,0)) != null and (func(): _roads(STP); return true).call()],
 		["tier5", func(): return PR.tier_up()],
 		["circuit", func():
 			if EC.money < 60000 + 7000 + 20000: return false
