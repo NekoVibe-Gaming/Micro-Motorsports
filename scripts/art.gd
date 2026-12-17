@@ -8,6 +8,9 @@ const PAL := {
 	"city": Color(0.96, 0.90, 0.78), "parts": Color(0.99, 0.84, 0.40), "car": Color(0.93, 0.36, 0.40),
 	"fan": Color(0.52, 0.66, 0.96), "glass": Color(0.72, 0.86, 0.95), "tire": Color(0.22, 0.22, 0.26),
 	"sky": Color(0.78, 0.88, 0.96), "kerb_r": Color(0.92, 0.35, 0.35),
+	"tuner": Color(0.70, 0.56, 0.92), "depot": Color(0.62, 0.80, 0.70), "car_t": Color(0.70, 0.45, 0.95),
+	"sand": Color(0.96, 0.88, 0.68), "water": Color(0.50, 0.76, 0.92), "rock": Color(0.68, 0.66, 0.70), "snow": Color(0.97, 0.97, 1.0),
+	"cloud": Color(1.0, 1.0, 1.0),
 }
 const TOON := preload("res://shaders/toon.gdshader")
 static var _mats := {}
@@ -74,6 +77,19 @@ static func building(p: Node3D, kind: String) -> void:
 			box(p, Vector3(3.0, 0.8, 0.9), Vector3(0, 0.6, 0), PAL.wall) # Tribüne
 			roof(p, Vector3(3.2, 0.5, 1.0), Vector3(0, 1.25, 0), base)
 			box(p, Vector3(0.1, 1.2, 0.1), Vector3(2.0, 0.8, -1.8), PAL.line)
+		"tuner":
+			box(p, Vector3(4.2, 0.2, 3.4), Vector3(0, 0.1, 0), base.lightened(0.3))
+			box(p, Vector3(3.0, 1.4, 2.2), Vector3(0, 0.9, -0.3), PAL.wall)
+			box(p, Vector3(3.2, 0.3, 2.4), Vector3(0, 1.75, -0.3), base)
+			box(p, Vector3(1.6, 1.0, 0.1), Vector3(0, 0.7, 0.82), base.darkened(0.2))
+			box(p, Vector3(0.2, 1.4, 0.2), Vector3(1.6, 0.8, 1.2), PAL.tire) # Prüfstand-Säule
+			box(p, Vector3(1.0, 0.25, 0.5), Vector3(1.0, 2.2, -0.3), PAL.kerb_r) # Spoiler-Schild
+		"depot":
+			box(p, Vector3(4.2, 0.2, 3.4), Vector3(0, 0.1, 0), base.lightened(0.3))
+			box(p, Vector3(3.4, 1.6, 2.4), Vector3(0, 0.9, -0.2), base)
+			roof(p, Vector3(3.6, 0.5, 2.5), Vector3(0, 1.95, -0.2), PAL.wall, PI / 2)
+			for i in 4:
+				box(p, Vector3(0.55, 0.55, 0.55), Vector3(-1.4 + i * 0.7, 0.45, 1.25), PAL.wood)
 		"city":
 			box(p, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.07, 0), base.darkened(0.08))
 			var roofs := [PAL.roof, Color(0.55, 0.65, 0.88), Color(0.95, 0.72, 0.45), PAL.roof]
@@ -89,7 +105,7 @@ static func vehicle(p: Node3D, cargo: String) -> void:
 		"parts": # Transporter
 			box(p, Vector3(1.0, 0.7, 1.9), Vector3(0, 0.55, 0), c)
 			box(p, Vector3(0.95, 0.35, 0.5), Vector3(0, 0.8, -0.65), PAL.glass)
-		"car": # Autotransporter mit Rennwagen
+		"car", "car_t": # Autotransporter mit Rennwagen (getunt = lila)
 			box(p, Vector3(1.2, 0.3, 3.0), Vector3(0, 0.4, 0), PAL.wall)
 			box(p, Vector3(0.9, 0.3, 1.5), Vector3(0, 0.7, 0.4), c)
 			box(p, Vector3(1.1, 0.7, 0.8), Vector3(0, 0.75, -1.1), PAL.workshop)

@@ -13,6 +13,7 @@ OrderManager="*res://autoload/order_manager.gd"
 EventManager="*res://autoload/event_manager.gd"
 SaveSystem="*res://autoload/save_system.gd"
 Telemetry="*res://autoload/telemetry.gd"
+Progress="*res://autoload/progress.gd"
 
 [display]
 window/size/viewport_width=1920

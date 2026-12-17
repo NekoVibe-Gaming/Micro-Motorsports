@@ -3,7 +3,7 @@ extends Node
 ## Laden = Welt zurücksetzen, Szene neu laden, Daten in main._ready anwenden.
 signal saved
 const PATH := "user://save.json"
-const VERSION := 2
+const VERSION := 3
 var pending := {} # wird von main.gd nach dem Aufbau angewendet
 var started := false # Titelmenü nur beim ersten Start
 
@@ -17,12 +17,13 @@ func snapshot() -> Dictionary:
 	var main := get_tree().current_scene
 	var b := {}
 	for n in get_tree().get_nodes_in_group("building"):
-		b[n.name] = {"parts": n.parts, "cars": n.cars, "entries": n.entries, "fans": n.fans}
+		b[n.name] = {"parts": n.parts, "cars": n.cars, "entries": n.entries, "fans": n.fans, "tuned": n.tuned, "quality_sum": n.quality_sum}
 	return {"v": VERSION, "day": GameClock.day, "money": Economy.money, "rep": Economy.reputation, "races": EventManager.player_races,
+		"tier": Progress.tier, "regions": Progress.regions, "placed": Progress.placed, "team": Progress.team_races,
 		"net": main.get_node("RoadBuilder").to_data() if main and main.has_node("RoadBuilder") else {},
 		"buildings": b,
 		"orders": OrderManager.orders.map(func(o): return {"to": String(o.to.name), "cargo": o.cargo, "amount": o.amount,
-			"delivered": o.delivered, "deadline": o.deadline, "reward": o.reward})}
+			"delivered": o.delivered, "deadline": o.deadline, "reward": o.reward, "rep": o.rep, "buffer": o.buffer, "q": o.q})}
 
 func save(path := PATH) -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -46,8 +47,14 @@ func new_game() -> void:
 	get_tree().reload_current_scene()
 
 func reset_world() -> void:
-	GameClock.reset(); Economy.reset(); TrafficSim.reset(); OrderManager.orders.clear(); EventManager.player_races = 0
+	GameClock.reset(); Economy.reset(); Progress.reset(); TrafficSim.reset(); OrderManager.orders.clear(); EventManager.player_races = 0
 	OrderManager.done = 0; OrderManager.expired = 0
+
+## Fortschritt vor dem Gebäudeaufbau (main spawnt Regionen/platzierte Gebäude danach).
+func apply_progress() -> void:
+	if pending.is_empty(): return
+	Progress.tier = int(pending.get("tier", 1)); Progress.team_races = int(pending.get("team", 0))
+	Progress.regions = Array(pending.get("regions", ["hills"])); Progress.placed = Array(pending.get("placed", [])).map(func(d): return [d[0], int(d[1]), int(d[2]), d[3]])
 
 ## Aufruf aus main._ready, nachdem Gebäude stehen.
 func apply(main: Node) -> void:
@@ -63,5 +70,6 @@ func apply(main: Node) -> void:
 	for o in d.get("orders", []):
 		var to := main.get_node_or_null(NodePath(o.to))
 		if to: OrderManager.orders.append({"to": to, "cargo": o.cargo, "amount": int(o.amount), "sent": int(o.delivered),
-			"delivered": int(o.delivered), "deadline": int(o.deadline), "reward": int(o.reward)})
+			"delivered": int(o.delivered), "deadline": int(o.deadline), "reward": int(o.reward),
+			"rep": int(o.get("rep", 2)), "buffer": bool(o.get("buffer", false)), "q": int(o.get("q", 1))})
 	OrderManager.changed.emit(); Economy.changed.emit()

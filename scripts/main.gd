@@ -1,20 +1,91 @@
 extends Node3D
-## Startregion Hügelland (Vertical Slice M5): Gebäude, Deko, HUD; Spielstand via SaveSystem.apply.
+## Open World (M6): Hügelland + Küste + Gebirge. Gesperrte Regionen unter Wolken; Gebäude erscheinen beim Freischalten.
+## Spielstand: SaveSystem.apply_progress (vor Aufbau) + SaveSystem.apply (danach).
+const REGION_BUILDINGS := {
+	"coast": [["supplier", Vector3i(34, 0, -8), "Teile Hafen"], ["track", Vector3i(44, 0, 4), "Küstenring"], ["city", Vector3i(36, 0, 16), "Küstenstadt"]],
+	"mountain": [["supplier", Vector3i(-12, 0, -30), "Teile Alm"], ["track", Vector3i(4, 0, -34), "Bergring"], ["city", Vector3i(12, 0, -46), "Bergdorf"]]}
+## Event-Art je Region: [Ticket-Faktor, Preisgeld-Faktor]
+const TRACK_MULT := {"hills": [1.0, 1.0], "coast": [1.6, 1.2], "mountain": [1.0, 1.7]}
 const BUILDINGS := [["supplier", Vector3i(-8, 0, -4), "Teile Nord"], ["supplier", Vector3i(-7, 0, 5), "Teile Süd"],
 	["workshop", Vector3i(2, 0, 0), "Werkstatt"], ["track", Vector3i(10, 0, 6), "Kartbahn"], ["city", Vector3i(0, 0, 12), "Hügelstadt"]]
 
 func _ready() -> void:
 	_environment()
 	var g := MeshInstance3D.new()
-	var p := PlaneMesh.new(); p.size = Vector2(400, 400); g.mesh = p
+	var p := PlaneMesh.new(); p.size = Vector2(800, 800); g.mesh = p
 	g.material_override = Art.mat(Art.PAL.grass); g.position.y = -0.02
 	add_child(g)
-	var B := preload("res://scripts/building.gd")
-	for d in BUILDINGS:
-		var b := B.new(); b.kind = d[0]; b.cell = d[1]; b.name = d[2]
-		add_child(b)
+	SaveSystem.apply_progress()
+	for d in BUILDINGS: _spawn(d[0], d[1], d[2])
+	for id in Progress.regions: _spawn_region(id)
+	for d in Progress.placed: _spawn(d[0], Vector3i(int(d[1]), 0, int(d[2])), d[3])
 	_decorate()
+	_region_decor()
+	for id in Progress.REGIONS:
+		if not Progress.regions.has(id): _cloud(id)
+	Progress.region_unlocked.connect(_on_unlock)
 	SaveSystem.apply(self)
+
+func _spawn(kind: String, c: Vector3i, n: String) -> Node:
+	var b := preload("res://scripts/building.gd").new(); b.kind = kind; b.cell = c; b.name = n
+	if kind == "track":
+		var reg := Progress.region_of(c)
+		b.event = Progress.REGIONS[reg].event; b.ticket_mult = TRACK_MULT[reg][0]; b.prize_mult = TRACK_MULT[reg][1]
+	add_child(b)
+	return b
+
+func _spawn_region(id: String) -> void:
+	for d in REGION_BUILDINGS.get(id, []): _spawn(d[0], d[1], d[2])
+
+func _on_unlock(id: String) -> void:
+	_spawn_region(id)
+	var c := get_node_or_null("Cloud_" + id)
+	if c: c.queue_free()
+
+## Spieler setzt Gebäude (Tier 2/3). Name fortlaufend je Art.
+func place_building(kind: String, c: Vector3i) -> Node:
+	if not Progress.can_place(kind, c): return null
+	Economy.add(-Progress.PLACEABLE[kind][0])
+	var n := "%s %d" % [preload("res://scripts/building.gd").NAMES[kind], get_tree().get_nodes_in_group(kind).size() + 1]
+	Progress.placed.append([kind, c.x, c.z, n])
+	return _spawn(kind, c, n)
+
+## Wolkendecke über gesperrter Region (MultiMesh-Puffs).
+func _cloud(id: String) -> void:
+	var r: Array = Progress.REGIONS[id].rect
+	var g := TrafficSim.GRID
+	var pos: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new(); rng.seed = id.hash()
+	for x in range(r[0], r[2] + 1, 5):
+		for z in range(r[1], r[3] + 1, 5):
+			pos.append(Vector3(x + rng.randf_range(0, 4), 0, z + rng.randf_range(0, 4)) * g)
+	var sm := SphereMesh.new(); sm.radial_segments = 10; sm.rings = 5; sm.radius = 13; sm.height = 9
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = sm; mm.instance_count = pos.size()
+	for i in pos.size():
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), pos[i] + Vector3.UP * rng.randf_range(5, 8)))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Cloud_" + id
+	mi.material_override = Art.mat(Art.PAL.cloud); add_child(mi)
+
+## Küste: Strand + Meer im Osten. Gebirge: Felskegel mit Schneekappen.
+func _region_decor() -> void:
+	var g := TrafficSim.GRID
+	var cr: Array = Progress.REGIONS.coast.rect
+	var sand := MeshInstance3D.new(); var sp := PlaneMesh.new(); sp.size = Vector2(5 * g, (cr[3] - cr[1] + 1) * g); sand.mesh = sp
+	sand.position = Vector3((cr[2] - 2) * g, -0.01, (cr[1] + cr[3]) * g / 2.0); sand.material_override = Art.mat(Art.PAL.sand); add_child(sand)
+	var sea := MeshInstance3D.new(); var wp := PlaneMesh.new(); wp.size = Vector2(160, 800); sea.mesh = wp
+	sea.position = Vector3((cr[2] + 1) * g + 80, 0.0, 0); sea.material_override = Art.mat(Art.PAL.water); add_child(sea)
+	var mr: Array = Progress.REGIONS.mountain.rect
+	var rng := RandomNumberGenerator.new(); rng.seed = 21
+	var n := 0
+	while n < 14:
+		var c := Vector3i(rng.randi_range(mr[0], mr[2]), 0, rng.randi_range(mr[1], mr[3] - 6))
+		if REGION_BUILDINGS.mountain.any(func(d): return Vector3(d[1]).distance_to(Vector3(c)) < 7): continue
+		n += 1
+		var h := rng.randf_range(10, 22)
+		var m := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0; cm.bottom_radius = h * 0.7; cm.height = h; cm.radial_segments = 7; cm.rings = 1
+		m.mesh = cm; m.position = Vector3(c) * g + Vector3.UP * h / 2; m.material_override = Art.mat(Art.PAL.rock); add_child(m)
+		var cap := MeshInstance3D.new(); var sc := CylinderMesh.new(); sc.top_radius = 0; sc.bottom_radius = h * 0.7 * 0.3; sc.height = h * 0.3; sc.radial_segments = 7; sc.rings = 1
+		cap.mesh = sc; cap.position.y = h * 0.35 + 0.05; cap.material_override = Art.mat(Art.PAL.snow); m.add_child(cap)
 
 func _environment() -> void:
 	var e := Environment.new()
@@ -32,6 +103,7 @@ func _decorate() -> void:
 	var spots: Array[Vector3] = []
 	while spots.size() < 260:
 		var v := Vector3(rng.randf_range(-110, 110), 0, rng.randf_range(-90, 110))
+		if Progress.region_of(TrafficSim.snap(v)) != "hills": continue
 		if BUILDINGS.all(func(d): return v.distance_to(Vector3(d[1]) * TrafficSim.GRID) > 9.0) and absf(v.x) + absf(v.z - 15) > 12.0 or v.length() > 70.0:
 			spots.append(v)
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.12; trunk.bottom_radius = 0.16; trunk.height = 0.6; trunk.radial_segments = 5; trunk.rings = 1
@@ -52,6 +124,7 @@ func _decorate() -> void:
 		var r := rng.randf_range(14, 28); sm.radius = r; sm.height = r * 0.7; h.mesh = sm
 		var a := TAU * i / 9.0 + rng.randf() * 0.4
 		h.position = Vector3(cos(a), 0, sin(a)) * rng.randf_range(85, 120) + Vector3(0, -r * 0.15, 15)
+		if Progress.region_of(TrafficSim.snap(h.position)) != "hills": h.free(); continue
 		h.material_override = Art.mat(Art.PAL.grass_dark if i % 2 else Art.PAL.grass.lerp(Art.PAL.leaf2, 0.5))
 		add_child(h)
 	var pond := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 6; pm.bottom_radius = 6; pm.height = 0.05; pm.radial_segments = 14

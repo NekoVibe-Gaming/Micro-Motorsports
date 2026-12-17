@@ -7,9 +7,10 @@ var _ids := {} # Vector3i -> id
 var vload := {} # id -> Fahrzeuge in der Nähe
 var edges := {} # Vector2i(min,max id) -> Anzahl Segmente, die diese Kante nutzen
 var roundabouts := {} # Vector3i -> true; Kreisverkehr: Last zählt nur 40 %
+var wide := {} # Vector3i -> Anzahl Schnellstraßen-Segmente (2 Spuren: Last zählt 50 %)
 
 func reset() -> void:
-	graph = AStar3D.new(); _ids.clear(); vload.clear(); edges.clear(); roundabouts.clear()
+	graph = AStar3D.new(); _ids.clear(); vload.clear(); edges.clear(); roundabouts.clear(); wide.clear()
 
 func snap(p: Vector3) -> Vector3i:
 	return Vector3i(roundi(p.x / GRID), 0, roundi(p.z / GRID))
@@ -26,10 +27,12 @@ func has_node_at(c: Vector3i) -> bool:
 	return _ids.has(c)
 
 ## Verbindet a-b über alle Rasterpunkte dazwischen (gerade oder diagonal).
-func add_road(a: Vector3i, b: Vector3i) -> void:
+func add_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 	if a == b:
 		return
 	var cells := segment_cells(a, b)
+	if lanes > 1:
+		for c in cells: wide[c] = wide.get(c, 0) + 1
 	for i in range(1, cells.size()):
 		var e := _edge(node_at(cells[i - 1]), node_at(cells[i]))
 		edges[e] = edges.get(e, 0) + 1
@@ -37,8 +40,12 @@ func add_road(a: Vector3i, b: Vector3i) -> void:
 	network_changed.emit()
 
 ## Entfernt ein Segment; Kanten anderer Segmente bleiben erhalten.
-func remove_road(a: Vector3i, b: Vector3i) -> void:
+func remove_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 	var cells := segment_cells(a, b)
+	if lanes > 1:
+		for c in cells:
+			wide[c] = wide.get(c, 1) - 1
+			if wide[c] <= 0: wide.erase(c)
 	for i in range(1, cells.size()):
 		if not (_ids.has(cells[i - 1]) and _ids.has(cells[i])): continue
 		var e := _edge(_ids[cells[i - 1]], _ids[cells[i]])
@@ -76,10 +83,13 @@ func add_load(pos: Vector3, d: int) -> void:
 		return
 	var id: int = _ids[c]
 	vload[id] = maxi(0, vload.get(id, 0) + d)
-	graph.set_point_weight_scale(id, 1.0 + 0.5 * vload[id] * (0.4 if roundabouts.has(c) else 1.0))
+	graph.set_point_weight_scale(id, 1.0 + 0.5 * vload[id] * _factor(c))
 
 ## Effektive Last (Kreisverkehr entschärft Knoten).
 func congestion(pos: Vector3) -> int:
 	var c := snap(pos)
 	var l: int = vload.get(_ids.get(c, -1), 0)
-	return int(l * 0.4) if roundabouts.has(c) else l
+	return int(l * _factor(c))
+
+func _factor(c: Vector3i) -> float:
+	return (0.4 if roundabouts.has(c) else 1.0) * (0.5 if wide.has(c) else 1.0)

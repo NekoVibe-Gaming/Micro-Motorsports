@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## HUD: oben Status + Tempo, rechts Auftrags-Feed, links Ziele, unten Bau-Toolbar, Gebäude-Panel, Wochenbericht, Menü.
-## Tasten: Leertaste Pause, 1/2/3 Tempo, R Straße, K Kreisel, X Abriss, I Info, H Heatmap, F5/F9 Speichern/Laden, Esc Menü.
+## Tasten: Leertaste Pause, 1/2/3 Tempo, R Straße, S Schnellstraße, K Kreisel, X Abriss, I Info, H Heatmap, L Lizenzen,
+## F5/F9 Speichern/Laden, Esc Menü. M6: Lizenz-Panel (Tiers + Regionen), Gebäude setzen (Werkstatt/Tuner/Depot).
 const WD := ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 const CARGO := {"parts": ["Teile", Art.PAL.parts], "car": ["Rennwagen", Art.PAL.car]}
 @export var builder: Node
@@ -25,6 +26,10 @@ var goals_label := Label.new()
 var toast := Label.new()
 var _toast_t := 0.0
 var _speed_before := 1.0
+var license := PanelContainer.new()
+var license_box := VBoxContainer.new()
+## Werkzeug -> benötigtes Tier
+const TOOL_TIER := {"roundabout": 2, "expressway": 3, "place:workshop": 2, "place:tuner": 3, "place:depot": 3}
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -47,10 +52,15 @@ func _ready() -> void:
 	var bot := _panel(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -12))
 	var tb := HBoxContainer.new(); bot.add_child(tb)
 	tools.road = _btn(tb, "Straße [R]", func(): set_tool("road"))
+	tools.expressway = _btn(tb, "Schnellstraße [S]", func(): set_tool("expressway"))
 	tools.roundabout = _btn(tb, "Kreisel [K]", func(): set_tool("roundabout"))
+	for k in ["workshop", "tuner", "depot"]:
+		var names := {"workshop": "Werkstatt", "tuner": "Tuner", "depot": "Depot"}
+		tools["place:" + k] = _btn(tb, "%s %s €" % [names[k], _fmt(Progress.PLACEABLE[k][0])], func(): set_tool("place:" + k))
 	tools.demolish = _btn(tb, "Abriss [X]", func(): set_tool("demolish"))
 	tools.info = _btn(tb, "Info [I]", func(): set_tool("info"))
 	tools.heat = _btn(tb, "Verkehr [H]", toggle_heatmap)
+	tools.license = _btn(tb, "Lizenzen [L]", toggle_license)
 	for k in tools: tools[k].toggle_mode = true
 	# Gebäude-Info
 	info_panel = _panel(root, Control.PRESET_BOTTOM_LEFT, Vector2(12, -12))
@@ -67,6 +77,11 @@ func _ready() -> void:
 	var gv := VBoxContainer.new(); gp.add_child(gv)
 	var gh := Label.new(); gh.text = "Ziele"; gh.add_theme_font_size_override("font_size", 22); gv.add_child(gh)
 	gv.add_child(goals_label)
+	# Lizenzen (Tiers + Regionen)
+	license = _panel(root, Control.PRESET_CENTER_LEFT, Vector2(12, 0)); license.add_child(license_box)
+	license_box.custom_minimum_size.x = 340; license.visible = false
+	Progress.changed.connect(_rebuild_license); Economy.changed.connect(_rebuild_license)
+	_rebuild_license()
 	# Toast + Menü
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	root.add_child(toast)
@@ -110,9 +125,10 @@ func _btn(parent: Control, text: String, f: Callable) -> Button:
 	return b
 
 func set_tool(t: String) -> void:
-	builder.enabled = t in ["road", "roundabout", "demolish"]
+	if Progress.tier < TOOL_TIER.get(t, 1): show_toast("Ab Tier %d [L]" % TOOL_TIER[t]); return
+	builder.enabled = t != "info"
 	if builder.enabled: builder.mode = t
-	for k in ["road", "roundabout", "demolish", "info"]: tools[k].button_pressed = t == k
+	for k in ["road", "expressway", "roundabout", "demolish", "info", "place:workshop", "place:tuner", "place:depot"]: tools[k].button_pressed = t == k
 	if builder.enabled: select(null)
 
 ## Titel (title=true) oder Pause-Menü. Pausiert die Uhr.
@@ -140,16 +156,53 @@ func close_menu() -> void:
 func show_toast(t: String) -> void:
 	toast.text = t; _toast_t = 2.0
 
-## Onboarding-Ziele der Startregion, zustandsbasiert (überleben Laden).
-func goals() -> Array:
+## Ziele je Tier, zustandsbasiert (überleben Laden).
+func goals(t: int = Progress.tier) -> Array:
 	var main := builder.get_parent()
+	var has := func(k: String) -> bool: return get_tree().get_nodes_in_group(k).size() > 0
+	if t == 2:
+		return [["Küste oder Gebirge freischalten [L]", Progress.regions.size() > 1],
+			["Zweite Werkstatt bauen", get_tree().get_nodes_in_group("workshop").size() > 1],
+			["Rennen auf einer zweiten Strecke", get_tree().get_nodes_in_group("track").size() > 1 and EventManager.player_races > 1],
+			["Tuner-Lizenz: 25.000 € + 200 Ruf", Progress.tier >= 3]]
+	if t >= 3:
+		return [["Tuningfirma bauen", has.call("tuner")],
+			["Depot als Puffer bauen", has.call("depot")],
+			["Getunten Wagen ins Rennen schicken", EventManager.last_report.get("tuned", 0) > 0 or Progress.team_races > 2],
+			["Alle Regionen freischalten", Progress.regions.size() == Progress.REGIONS.size()],
+			["Team-Level 3", Progress.team_level() >= 3]]
 	var w: Node = main.get_node_or_null("Werkstatt"); var k: Node = main.get_node_or_null("Kartbahn"); var c: Node = main.get_node_or_null("Hügelstadt")
 	var linked := func(a: Node, b: Node) -> bool: return a != null and b != null and TrafficSim.route(a.cell, b.cell).size() >= 2
 	return [["Teilelieferant → Werkstatt verbinden", get_tree().get_nodes_in_group("supplier").any(func(s): return linked.call(s, w))],
 		["Werkstatt → Kartbahn verbinden", linked.call(w, k)],
 		["Hügelstadt → Kartbahn (Zuschauer)", linked.call(c, k)],
 		["Erstes Rennen mit eigenem Wagen", EventManager.player_races > 0],
-		["Werkstatt-Lizenz: 5.000 € + 50 Ruf", Economy.money >= 5000 and Economy.reputation >= 50]]
+		["Werkstatt-Lizenz: 5.000 € + 50 Ruf [L]", Progress.tier >= 2]]
+
+func toggle_license() -> void:
+	license.visible = not license.visible
+	tools.license.button_pressed = license.visible
+	_rebuild_license()
+
+func _rebuild_license() -> void:
+	if not license.visible: return
+	for c in license_box.get_children(): c.queue_free()
+	var h := Label.new(); h.add_theme_font_size_override("font_size", 22)
+	h.text = "Tier %d · %s" % [Progress.tier, Progress.TIERS[Progress.tier - 1][0]]; license_box.add_child(h)
+	var n := Progress.next_tier()
+	if not n.is_empty():
+		var b := _btn(license_box, "Tier %d: %s\n%s € + %d Ruf → %s" % [Progress.tier + 1, n[0], _fmt(n[1]), n[2], n[3]], func():
+			if Progress.tier_up(): show_toast("Tier %d freigeschaltet" % Progress.tier))
+		b.disabled = not Progress.can_tier_up()
+	var rh := Label.new(); rh.text = "Regionen"; rh.add_theme_font_size_override("font_size", 20); license_box.add_child(rh)
+	for id in Progress.REGIONS:
+		var r: Dictionary = Progress.REGIONS[id]
+		if Progress.regions.has(id):
+			var l := Label.new(); l.text = "✔ %s (%s)" % [r.name, r.event]; license_box.add_child(l)
+		else:
+			var b := _btn(license_box, "%s (%s): %s € + %d Ruf · ab Tier %d" % [r.name, r.event, _fmt(r.money), r.rep, r.tier], func():
+				if Progress.unlock(id): show_toast("%s freigeschaltet" % r.name))
+			b.disabled = not Progress.can_unlock(id)
 
 func toggle_heatmap() -> void:
 	heatmap.visible = not heatmap.visible
@@ -162,7 +215,7 @@ func select(b: Node) -> void:
 
 func show_report(r: Dictionary) -> void:
 	var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "kein eigener Starter"
-	report_label.text = "Woche %d · %s\nSieger: %s\nEigene Plätze: %s\nZuschauer: %d  →  Tickets %d €\nPreisgeld: %d €\nStraßenunterhalt: -%d €\nRuf: %+d" % [r.week, r.track, r.winner, pl, r.fans, r.tickets, r.prize, r.upkeep, r.rep]
+	report_label.text = "Woche %d · %s (%s)\nSieger: %s\nEigene Plätze: %s\nZuschauer: %d  →  Tickets %d €\nPreisgeld: %d €\nStraßenunterhalt: -%d €\nRuf: %+d" % [r.week, r.track, r.event, r.winner, pl, r.fans, r.tickets, r.prize, r.upkeep, r.rep]
 	report.visible = true
 
 func _rebuild_feed() -> void:
@@ -170,6 +223,7 @@ func _rebuild_feed() -> void:
 	if OrderManager.orders.is_empty():
 		var l := Label.new(); l.text = "Keine offenen Aufträge"; l.modulate.a = 0.6; feed.add_child(l)
 	for o in OrderManager.orders:
+		if o.buffer: continue
 		var row := HBoxContainer.new(); feed.add_child(row)
 		var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(10, 32); dot.color = CARGO[o.cargo][1]; row.add_child(dot)
 		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(v)
@@ -192,7 +246,8 @@ func _process(dt: float) -> void:
 	if selected != null and is_instance_valid(selected): info_label.text = selected.info()
 	var gl := goals(); var txt := ""
 	for g in gl: txt += ("✔ " if g[1] else "○ ") + g[0] + "\n"
-	if gl.all(func(g): return g[1]): txt += "Vertical Slice geschafft!"
+	if gl.all(func(g): return g[1]): txt += "Tier %d gemeistert!" % Progress.tier
+	for k in TOOL_TIER: tools[k].disabled = Progress.tier < TOOL_TIER[k]
 	goals_label.text = txt.strip_edges()
 	_toast_t -= 0.1; toast.visible = _toast_t > 0.0
 
@@ -212,6 +267,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_R: set_tool("road")
 			KEY_I: set_tool("info")
 			KEY_K: set_tool("roundabout")
+			KEY_S: set_tool("expressway")
+			KEY_L: toggle_license()
 			KEY_X: set_tool("demolish")
 			KEY_F5: SaveSystem.save()
 			KEY_F9: SaveSystem.load_game()

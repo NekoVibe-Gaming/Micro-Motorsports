@@ -17,13 +17,15 @@ func _initialize() -> void:
 	ok = ok and rb.build(Vector3i(2,0,0), Vector3i(2,0,8)) and rb.demolish_at(Vector3i(2,0,5))
 	ok = ok and EC.money == m0 - 40 and rb.segments.size() == 4 and not TS.is_road(Vector3i(2,0,5))
 	ok = ok and TS.route(Vector3i(-8,0,-4), Vector3i(10,0,6)).size() > 2
+	ok = ok and not rb.place_roundabout(Vector3i(2,0,0)) # erst ab Tier 2
+	root.get_node("Progress").tier = 2
 	ok = ok and rb.place_roundabout(Vector3i(2,0,0)) and not rb.place_roundabout(Vector3i(30,0,30))
 	print("CHECK build=", ok)
 	GC.speed = 10.0
 	var frames := 0
 	while GC.day < 15 and frames < 20000:
 		await process_frame; frames += 1
-	var g: Array = hud.goals()
+	var g: Array = hud.goals(1)
 	print("GOALS ", g.map(func(x): return x[1]))
 	ok = ok and g[0][1] and g[1][1] and g[2][1] and g[3][1]
 	GC.speed = 0.0
