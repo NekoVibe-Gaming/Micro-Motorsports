@@ -1,4 +1,4 @@
-extends MeshInstance3D
+extends Node3D
 ## Fährt einen Pfad ab; bremst bei Stau. Meldet Last an TrafficSim.
 signal arrived
 const BASE_SPEED := 8.0
@@ -7,17 +7,16 @@ var cargo := "parts"
 var _i := 0
 
 func _ready() -> void:
-	var b := BoxMesh.new(); b.size = {"parts": Vector3(1.0, 0.8, 1.8), "car": Vector3(1.4, 1.2, 3.0), "fan": Vector3(0.8, 0.6, 1.4)}[cargo]; mesh = b
-	var m := StandardMaterial3D.new(); m.albedo_color = {"parts": Color(0.95, 0.85, 0.4), "car": Color(0.9, 0.3, 0.3), "fan": Color(0.45, 0.6, 0.95)}[cargo]
-	material_override = m
-	position = path[0] + Vector3.UP * 0.5
+	Art.vehicle(self, cargo)
+	add_to_group("vehicle")
+	position = path[0] + Vector3.UP * 0.12
 	TrafficSim.add_load(position, 1)
 
 func _process(dt: float) -> void:
 	if _i >= path.size():
 		TrafficSim.add_load(position, -1)
 		arrived.emit(); queue_free(); return
-	var target := path[_i] + Vector3.UP * 0.5
+	var target := path[_i] + Vector3.UP * 0.12
 	var jam := TrafficSim.congestion(position)
 	var speed := BASE_SPEED / (1.0 + 0.4 * maxi(0, jam - 1))
 	var before := TrafficSim.snap(position)
