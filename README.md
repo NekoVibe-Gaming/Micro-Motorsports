@@ -13,3 +13,4 @@ M7 (0.7.0-ea): Tier 4 Hersteller (Fabrik, Autotransporter ×3, Wagenverkauf an S
 (eigene Strecke, Streckeneditor [E] mit Bewertung, Rennserie mit Kalender/Meisterschaft im Lizenz-Panel, Sponsoren, Streckenmiete),
 Regionen Steppe (Rallye) + Metropole (Stadtkurs), Wochenbericht über alle Strecken, Save v4. Balancing per Bot: T2 W5, T3 W17, T4 W33, T5 W55.
 Tests: + manager_test, progression_test (Tier-Korridore). Screenshot: tools/screenshot_m7.gd. EA-Plan: docs/early_access.md.
+0.8: Audio-Autoload (prozedurale Lo-Fi-Musik + SFX, Busse Music/SFX), Settings-Autoload (user://settings.cfg), Einstellungsmenü, Tutorial (ui/tutorial.gd). Test: audio_test.

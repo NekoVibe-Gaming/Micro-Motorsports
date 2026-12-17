@@ -19,8 +19,8 @@ Geld war ab Tier 2 der Engpass (Tier 3 vorher Woche 57); Ruf-Schwellen daher hö
 
 ## Vor Release offen
 - GodotSteam: Achievements (je Tier, Meisterschaft), Cloud Saves
-- Audio (Lo-Fi-Soundtrack, Motoren, Jubel), Tag/Nacht + Wetter
+- ~~Audio~~ (0.8: prozedural, Lo-Fi-Schleife + 7 SFX); offen: Motorengeräusche, Tag/Nacht + Wetter
 - Ampel, Brücke/Tunnel als eigene Bauteile, Prioritätsspur am Eventtag
 - Sim-LOD/MultiMesh-Fahrzeuge für 2.000 Fahrzeuge, Performance-Test
-- Tutorial-Texte, Einstellungen (Grafik, Tasten), Lokalisierung EN
+- ~~Tutorial, Einstellungen~~ (0.8: 8 Schritte; Lautstärken, Vollbild, VSync, Schatten); offen: Tastenbelegung, Lokalisierung EN
 - Capsule-Art, Trailer, Steam-Store-Assets; externer Playtest

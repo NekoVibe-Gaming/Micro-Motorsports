@@ -106,6 +106,16 @@ func _ready() -> void:
 		else: show_toast("Zu teuer: %d €" % chk.cost))
 	set_tool("road")
 	_rebuild_feed()
+	if SaveSystem.started and SaveSystem.pending.is_empty() and not Settings.tutorial_done: start_tutorial()
+
+## Tutorial oben Mitte unter der Statusleiste.
+func start_tutorial() -> void:
+	var r := get_child(0) as Control
+	var old := r.get_node_or_null("Tutorial"); if old: old.free()
+	var t := preload("res://ui/tutorial.gd").new(); t.name = "Tutorial"; t.hud = self
+	r.add_child(t)
+	t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	t.grow_horizontal = Control.GROW_DIRECTION_BOTH; t.position.y += 80
 
 func _theme() -> Theme:
 	var t := Theme.new()
@@ -132,11 +142,11 @@ func _panel(root: Control, preset: int, off: Vector2) -> PanelContainer:
 
 func _btn(parent: Control, text: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = text; b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(f); parent.add_child(b)
+	b.pressed.connect(func(): Audio.play("click")); b.pressed.connect(f); parent.add_child(b)
 	return b
 
 func set_tool(t: String) -> void:
-	if Progress.tier < TOOL_TIER.get(t, 1): show_toast("Ab Tier %d [L]" % TOOL_TIER[t]); return
+	if Progress.tier < TOOL_TIER.get(t, 1): show_toast("Ab Tier %d [L]" % TOOL_TIER[t]); Audio.play("error"); return
 	if t == "layout":
 		var target: Node = selected if selected != null and is_instance_valid(selected) and selected.is_in_group("circuit") else get_tree().get_first_node_in_group("circuit")
 		if target == null: show_toast("Erst eigene Strecke bauen"); return
@@ -155,15 +165,35 @@ func open_menu(title := false) -> void:
 	if not menu.visible: _speed_before = maxf(GameClock.speed, 1.0)
 	GameClock.speed = 0.0
 	if title:
-		_btn(menu_box, "Neues Spiel", close_menu)
+		_btn(menu_box, "Neues Spiel", func():
+			close_menu()
+			if not Settings.tutorial_done: start_tutorial())
 		if SaveSystem.has_save(): _btn(menu_box, "Fortsetzen", func(): SaveSystem.started = true; SaveSystem.load_game())
 	else:
 		_btn(menu_box, "Weiter", close_menu)
 		_btn(menu_box, "Speichern [F5]", func(): SaveSystem.save(); close_menu())
 		if SaveSystem.has_save(): _btn(menu_box, "Laden [F9]", SaveSystem.load_game)
 		_btn(menu_box, "Neues Spiel", SaveSystem.new_game)
+	_btn(menu_box, "Einstellungen", open_settings.bind(title))
 	_btn(menu_box, "Beenden", func(): get_tree().quit())
 	menu.visible = true
+
+## Einstellungen im Menü: Lautstärken, Vollbild, VSync, Schatten, Tutorial neu starten.
+func open_settings(title := false) -> void:
+	for c in menu_box.get_children(): c.queue_free()
+	var h := Label.new(); h.text = "Einstellungen"; h.add_theme_font_size_override("font_size", 30); menu_box.add_child(h)
+	for b in [["Master", "Gesamt"], ["Music", "Musik"], ["SFX", "Effekte"]]:
+		var row := HBoxContainer.new(); menu_box.add_child(row)
+		var l := Label.new(); l.text = b[1]; l.custom_minimum_size.x = 110; row.add_child(l)
+		var sl := HSlider.new(); sl.max_value = 1.0; sl.step = 0.05; sl.value = Settings.vol[b[0]]; sl.name = b[0]
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.focus_mode = Control.FOCUS_NONE
+		sl.value_changed.connect(func(v): Settings.set_value(b[0], v)); row.add_child(sl)
+	for o in [["fullscreen", "Vollbild"], ["vsync", "VSync"], ["shadows", "Schatten"]]:
+		var cb := CheckBox.new(); cb.text = o[1]; cb.button_pressed = Settings.get(o[0]); cb.focus_mode = Control.FOCUS_NONE; cb.name = o[0]
+		cb.toggled.connect(func(on): Settings.set_value(o[0], on)); menu_box.add_child(cb)
+	_btn(menu_box, "Tutorial neu starten", func():
+		Settings.set_value("tutorial_done", false); close_menu(); start_tutorial())
+	_btn(menu_box, "Zurück", open_menu.bind(title))
 
 func close_menu() -> void:
 	SaveSystem.started = true
