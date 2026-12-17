@@ -7,8 +7,8 @@ var cargo := "parts"
 var _i := 0
 
 func _ready() -> void:
-	var b := BoxMesh.new(); b.size = Vector3(1.0, 0.8, 1.8) if cargo == "parts" else Vector3(1.4, 1.2, 3.0); mesh = b
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.95, 0.85, 0.4) if cargo == "parts" else Color(0.9, 0.3, 0.3)
+	var b := BoxMesh.new(); b.size = {"parts": Vector3(1.0, 0.8, 1.8), "car": Vector3(1.4, 1.2, 3.0), "fan": Vector3(0.8, 0.6, 1.4)}[cargo]; mesh = b
+	var m := StandardMaterial3D.new(); m.albedo_color = {"parts": Color(0.95, 0.85, 0.4), "car": Color(0.9, 0.3, 0.3), "fan": Color(0.45, 0.6, 0.95)}[cargo]
 	material_override = m
 	position = path[0] + Vector3.UP * 0.5
 	TrafficSim.add_load(position, 1)

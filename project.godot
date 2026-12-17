@@ -10,6 +10,7 @@ GameClock="*res://autoload/game_clock.gd"
 Economy="*res://autoload/economy.gd"
 TrafficSim="*res://autoload/traffic_sim.gd"
 OrderManager="*res://autoload/order_manager.gd"
+EventManager="*res://autoload/event_manager.gd"
 SaveSystem="*res://autoload/save_system.gd"
 
 [display]
