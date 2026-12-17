@@ -1,11 +1,14 @@
 extends Node3D
-## Open World (M6): Hügelland + Küste + Gebirge. Gesperrte Regionen unter Wolken; Gebäude erscheinen beim Freischalten.
+## Open World (M6/M7): Hügelland, Küste, Gebirge, Steppe, Metropole. Gesperrte Regionen unter Wolken; Gebäude erscheinen beim Freischalten.
 ## Spielstand: SaveSystem.apply_progress (vor Aufbau) + SaveSystem.apply (danach).
 const REGION_BUILDINGS := {
 	"coast": [["supplier", Vector3i(34, 0, -8), "Teile Hafen"], ["track", Vector3i(44, 0, 4), "Küstenring"], ["city", Vector3i(36, 0, 16), "Küstenstadt"]],
-	"mountain": [["supplier", Vector3i(-12, 0, -30), "Teile Alm"], ["track", Vector3i(4, 0, -34), "Bergring"], ["city", Vector3i(12, 0, -46), "Bergdorf"]]}
+	"mountain": [["supplier", Vector3i(-12, 0, -30), "Teile Alm"], ["track", Vector3i(4, 0, -34), "Bergring"], ["city", Vector3i(12, 0, -46), "Bergdorf"]],
+	"steppe": [["supplier", Vector3i(-40, 0, -6), "Teile Steppe"], ["track", Vector3i(-46, 0, 10), "Rallyepiste"], ["city", Vector3i(-32, 0, 20), "Oasenstadt"]],
+	"metro": [["supplier", Vector3i(-14, 0, 38), "Teile Hafenviertel"], ["track", Vector3i(8, 0, 44), "Stadtkurs"], ["city", Vector3i(-4, 0, 54), "Metropole"],
+		["city", Vector3i(14, 0, 56), "Neustadt"]]}
 ## Event-Art je Region: [Ticket-Faktor, Preisgeld-Faktor]
-const TRACK_MULT := {"hills": [1.0, 1.0], "coast": [1.6, 1.2], "mountain": [1.0, 1.7]}
+const TRACK_MULT := {"hills": [1.0, 1.0], "coast": [1.6, 1.2], "mountain": [1.0, 1.7], "steppe": [1.2, 2.2], "metro": [2.6, 1.8]}
 const BUILDINGS := [["supplier", Vector3i(-8, 0, -4), "Teile Nord"], ["supplier", Vector3i(-7, 0, 5), "Teile Süd"],
 	["workshop", Vector3i(2, 0, 0), "Werkstatt"], ["track", Vector3i(10, 0, 6), "Kartbahn"], ["city", Vector3i(0, 0, 12), "Hügelstadt"]]
 
@@ -28,7 +31,9 @@ func _ready() -> void:
 
 func _spawn(kind: String, c: Vector3i, n: String) -> Node:
 	var b := preload("res://scripts/building.gd").new(); b.kind = kind; b.cell = c; b.name = n
-	if kind == "track":
+	if kind == "circuit":
+		b.kind = "track"; b.own = true; b.event = "Eigene Strecke"
+	elif kind == "track":
 		var reg := Progress.region_of(c)
 		b.event = Progress.REGIONS[reg].event; b.ticket_mult = TRACK_MULT[reg][0]; b.prize_mult = TRACK_MULT[reg][1]
 	add_child(b)
@@ -69,6 +74,23 @@ func _cloud(id: String) -> void:
 ## Küste: Strand + Meer im Osten. Gebirge: Felskegel mit Schneekappen.
 func _region_decor() -> void:
 	var g := TrafficSim.GRID
+	for id in ["steppe", "metro"]: # Bodenfarbe
+		var rr: Array = Progress.REGIONS[id].rect
+		var gp := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(rr[2] - rr[0] + 1, rr[3] - rr[1] + 1) * g; gp.mesh = pm
+		gp.position = Vector3(rr[0] + rr[2], 0, rr[1] + rr[3]) * g / 2.0 + Vector3.UP * -0.01; gp.material_override = Art.mat(Art.PAL[id]); add_child(gp)
+	var r2 := RandomNumberGenerator.new(); r2.seed = 33
+	var sr: Array = Progress.REGIONS.steppe.rect
+	for i in 18: # Felsen + Kakteen
+		var c := Vector3i(r2.randi_range(sr[0], sr[2]), 0, r2.randi_range(sr[1], sr[3]))
+		if REGION_BUILDINGS.steppe.any(func(d): return Vector3(d[1]).distance_to(Vector3(c)) < 6): continue
+		if i % 2: Art.cyl(self, 0.3, 0.35, 2.2, Vector3(c) * g + Vector3.UP * 1.1, Art.PAL.leaf.darkened(0.15), 6)
+		else: Art.box(self, Vector3(3, 1.4, 2.4), Vector3(c) * g + Vector3.UP * 0.6, Art.PAL.rock.lerp(Art.PAL.sand, 0.4), r2.randf() * PI)
+	var mt: Array = Progress.REGIONS.metro.rect
+	for i in 40: # Hochhäuser
+		var c := Vector3i(r2.randi_range(mt[0], mt[2]), 0, r2.randi_range(mt[1] + 2, mt[3]))
+		if REGION_BUILDINGS.metro.any(func(d): return Vector3(d[1]).distance_to(Vector3(c)) < 6): continue
+		var h := r2.randf_range(4, 14)
+		Art.box(self, Vector3(2.6, h, 2.6), Vector3(c) * g + Vector3.UP * h / 2, Art.PAL.tower if i % 3 else Art.PAL.wall)
 	var cr: Array = Progress.REGIONS.coast.rect
 	var sand := MeshInstance3D.new(); var sp := PlaneMesh.new(); sp.size = Vector2(5 * g, (cr[3] - cr[1] + 1) * g); sand.mesh = sp
 	sand.position = Vector3((cr[2] - 2) * g, -0.01, (cr[1] + cr[3]) * g / 2.0); sand.material_override = Art.mat(Art.PAL.sand); add_child(sand)

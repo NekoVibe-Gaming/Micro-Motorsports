@@ -1,26 +1,31 @@
 extends Node
-## M6 Progression: Tiers (Lizenzen) und Regionen (Landlizenzen). Zellen außerhalb freigeschalteter Regionen sind gesperrt.
+## M6/M7 Progression: Tiers (Lizenzen) und Regionen (Landlizenzen). Zellen außerhalb freigeschalteter Regionen sind gesperrt.
 signal changed
 signal region_unlocked(id: String)
 const TIERS := [ # [Rolle, Geld, Ruf, Neu]
 	["Teilelieferant", 0, 0, "Landstraße, Transporter"],
 	["Werkstatt-Betreiber", 5000, 50, "Kreisel, eigene Werkstatt"],
-	["Tuner & Rennteam", 25000, 200, "Tuningfirma, Depot, Schnellstraße, eigenes Team"]]
+	["Tuner & Rennteam", 12000, 250, "Tuningfirma, Depot, Schnellstraße, eigenes Team"],
+	["Hersteller", 50000, 700, "Fabrik, Wagenverkauf an Städte, Überführung"],
+	["Motorsport-Manager", 200000, 2000, "Eigene Strecken (Editor), Rennserie, Sponsoren, Streckenmiete"]]
 ## Regionen in Rasterzellen: [x0, z0, x1, z1]. cost_mult = Straßenbaukosten (Gebirge: Tunnel).
 const REGIONS := {
 	"hills": {"name": "Hügelland", "rect": [-22, -18, 22, 28], "money": 0, "rep": 0, "tier": 1, "cost_mult": 1, "event": "Kartrennen"},
-	"coast": {"name": "Küste", "rect": [23, -18, 56, 28], "money": 6000, "rep": 60, "tier": 2, "cost_mult": 1, "event": "Langstrecke"},
-	"mountain": {"name": "Gebirge", "rect": [-22, -52, 22, -19], "money": 12000, "rep": 120, "tier": 2, "cost_mult": 2, "event": "Bergrennen"}}
+	"coast": {"name": "Küste", "rect": [23, -18, 56, 28], "money": 4000, "rep": 60, "tier": 2, "cost_mult": 1, "event": "Langstrecke"},
+	"mountain": {"name": "Gebirge", "rect": [-22, -52, 22, -19], "money": 12000, "rep": 120, "tier": 2, "cost_mult": 2, "event": "Bergrennen"},
+	"steppe": {"name": "Steppe", "rect": [-56, -18, -23, 28], "money": 40000, "rep": 450, "tier": 4, "cost_mult": 1, "event": "Rallye"},
+	"metro": {"name": "Metropole", "rect": [-22, 29, 22, 62], "money": 150000, "rep": 1200, "tier": 5, "cost_mult": 2, "event": "Stadtkurs"}}
 ## Platzierbare Gebäude: [Kosten, Tier]
-const PLACEABLE := {"workshop": [3000, 2], "tuner": [8000, 3], "depot": [2500, 3]}
-const FEATURE_TIER := {"roundabout": 2, "expressway": 3, "team": 3}
+const PLACEABLE := {"workshop": [3000, 2], "tuner": [8000, 3], "depot": [2500, 3], "factory": [30000, 4], "circuit": [60000, 5]}
+const FEATURE_TIER := {"roundabout": 2, "expressway": 3, "team": 3, "overpass": 4, "car_sales": 4, "series": 5}
 var tier := 1
 var regions := ["hills"]
 var placed: Array = [] # [kind, x, z, name]
 var team_races := 0 # Rennen mit eigenem Team (ab Tier 3)
+var layouts := {} # Name eigener Strecke -> [[x, z], ...] (Streckeneditor, Tier 5)
 
 func reset() -> void:
-	tier = 1; regions = ["hills"]; placed = []; team_races = 0; changed.emit()
+	tier = 1; regions = ["hills"]; placed = []; team_races = 0; layouts = {}; changed.emit()
 
 func has(feature: String) -> bool:
 	return tier >= FEATURE_TIER.get(feature, 1)
@@ -66,6 +71,7 @@ func unlock(id: String, free := false) -> bool:
 
 func can_place(kind: String, c: Vector3i) -> bool:
 	if not PLACEABLE.has(kind) or tier < PLACEABLE[kind][1] or not is_open(c) or not Economy.can_pay(PLACEABLE[kind][0]): return false
+	var gap := 5 if kind == "circuit" else 3
 	for b in get_tree().get_nodes_in_group("building"):
-		if maxi(absi(b.cell.x - c.x), absi(b.cell.z - c.z)) < 3: return false
+		if maxi(absi(b.cell.x - c.x), absi(b.cell.z - c.z)) < gap: return false
 	return true

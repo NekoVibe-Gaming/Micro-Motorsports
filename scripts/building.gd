@@ -3,6 +3,8 @@ extends Node3D
 ## city: schickt am Wochenende Zuschauer ("fan") zur nächsten erreichbaren Strecke
 ## tuner (T3): bestellt Wagen von Werkstätten, tunt sie (Qualität 2) und liefert an Strecken
 ## depot (T3): Puffer-Lager für Teile, füllt sich aus Lieferanten und beliefert Werkstätten
+## factory (T4): Serienproduktion (2 Wagen pro Charge), liefert per Autotransporter bis zu 3 Wagen je Fahrt
+## city (T4): kauft Wagen (Wagenverkauf) | track mit own=true (T5): eigene Strecke, Layout per Streckeneditor
 const RECIPE := 3 # Teile pro Rennwagen
 const BUILD_TIME := 6.0
 const FANS_PER_DAY := 12
@@ -10,7 +12,14 @@ const MAX_ENTRIES := 2 # Starter pro Event
 const FAN_INTERVAL := 1.2
 const TUNE_TIME := 8.0
 const DEPOT_CAP := 6
-const NAMES := {"supplier": "Teilelieferant", "workshop": "Werkstatt", "track": "Rennstrecke", "city": "Stadt", "tuner": "Tuningfirma", "depot": "Depot"}
+const NAMES := {"supplier": "Teilelieferant", "workshop": "Werkstatt", "track": "Rennstrecke", "city": "Stadt", "tuner": "Tuningfirma", "depot": "Depot",
+	"factory": "Fabrik", "circuit": "Eigene Strecke"}
+const FACTORY_BATCH := 2 # Wagen je Charge
+const FACTORY_TIME := 9.0
+const CARRIER_CAP := 3
+const SALE_REWARD := 1200 # Wagenverkauf an Städte (Tier 4), pro Auftrag à 2 Wagen
+const LAYOUT_COST := 150 # € pro Kachel Streckenlänge
+const LAYOUT_RANGE := 12 # Kontrollpunkte max. so weit von der Strecke
 ## Auftrags-Balancing (M6 gestrafft): Belohnung € / Ruf
 const PARTS_REWARD := 40
 const CAR_REWARD := 160
@@ -26,6 +35,8 @@ var tuned := 0 # fertig getunte Wagen (Tuner)
 var event := "Kartrennen" # Event-Art der Strecke (Region)
 var prize_mult := 1.0
 var ticket_mult := 1.0
+var own := false # eigene Strecke (Tier 5)
+var rating := 0.0 # Streckenbewertung aus Layout (0 = kein Layout)
 var _fans_today := 0
 var _t := 0.0
 var _build := -1.0
@@ -35,6 +46,10 @@ var _ring := MeshInstance3D.new() # Deadline-Ring: grün → rot
 func _ready() -> void:
 	Art.building(self, kind)
 	add_to_group(kind); add_to_group("building")
+	if own:
+		add_to_group("circuit")
+		var l = Progress.layouts.get(String(name), [])
+		if l.size() >= 4: _apply_layout(l)
 	position = Vector3(cell) * TrafficSim.GRID
 	_ring.mesh = TorusMesh.new(); _ring.scale = Vector3.ONE * 3.2; _ring.position.y = 0.3
 	_ring.visible = false; add_child(_ring)
@@ -56,6 +71,10 @@ func _on_day(day: int) -> void:
 		OrderManager.create(self, "car", 2 - cars - tuned, 7, 0, 0, true)
 	elif kind == "depot" and parts < DEPOT_CAP and not OrderManager.has_open(self, "parts"):
 		OrderManager.create(self, "parts", DEPOT_CAP - parts, 7, 0, 0, true)
+	elif kind == "factory" and parts < RECIPE * FACTORY_BATCH and not OrderManager.has_open(self, "parts"):
+		OrderManager.create(self, "parts", RECIPE * FACTORY_BATCH - parts, 5, PARTS_REWARD * 2, 1)
+	elif kind == "city" and Progress.has("car_sales") and day % 7 == 1 and not OrderManager.has_open(self, "car"):
+		OrderManager.create(self, "car", 2, 6, SALE_REWARD, 3)
 
 func _process(dt: float) -> void:
 	dt *= GameClock.speed
@@ -74,12 +93,20 @@ func _process(dt: float) -> void:
 			_build += dt
 			if _build >= BUILD_TIME:
 				_build = -1.0; cars += 1
+	if kind == "factory":
+		if _build < 0.0 and parts >= RECIPE * FACTORY_BATCH:
+			parts -= RECIPE * FACTORY_BATCH; _build = 0.0
+		if _build >= 0.0:
+			_build += dt
+			if _build >= FACTORY_TIME:
+				_build = -1.0; cars += FACTORY_BATCH
 	if _t >= interval:
 		_t = 0.0
 		if kind == "supplier": _dispatch("parts")
 		elif kind == "workshop" and cars > 0 and _dispatch("car"): cars -= 1
 		elif kind == "tuner" and tuned > 0 and _dispatch("car", 2): tuned -= 1
 		elif kind == "depot" and parts > 0 and _dispatch("parts"): parts -= 1
+		elif kind == "factory" and cars > 0: cars -= _dispatch_carrier()
 	if kind == "city" and EventManager.is_weekend() and _fans_today < FANS_PER_DAY and _t >= FAN_INTERVAL:
 		_t = 0.0
 		_send_fan()
@@ -108,10 +135,70 @@ func _dispatch(cargo: String, q := 1) -> bool:
 		return true
 	return false
 
+## Fabrik: Autotransporter lädt bis zu 3 Wagen für einen Auftrag (Städte/Strecken zuerst, Tuner zuletzt).
+func _dispatch_carrier() -> int:
+	var list := OrderManager.pending("car").filter(func(o): return o.to != self)
+	list.sort_custom(func(a, b): return a.to.kind != "tuner" and b.to.kind == "tuner")
+	for o in list:
+		var p := TrafficSim.route(cell, o.to.cell)
+		if p.size() < 2: continue
+		var n: int = mini(mini(cars, CARRIER_CAP), o.amount - o.sent)
+		o.sent += n
+		var v := preload("res://scripts/vehicle.gd").new()
+		v.path = p; v.cargo = "carrier"
+		v.arrived.connect(func():
+			for i in n: o.to.receive("car"); OrderManager.deliver(o))
+		get_parent().add_child(v)
+		return n
+	return 0
+
+## Streckeneditor: geschlossene Runde aus Kontrollpunkten [[x, z], ...]. Bewertung aus Länge und Kurven.
+func layout_check(pts: Array) -> Dictionary:
+	if not own or pts.size() < 4 or pts.size() > 16: return {}
+	var length := 0.0; var corners := 0
+	for i in pts.size():
+		var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[(i + 1) % pts.size()][0], pts[(i + 1) % pts.size()][1])
+		var pr := Vector2(pts[i - 1][0], pts[i - 1][1])
+		if a.distance_to(Vector2(cell.x, cell.z)) > LAYOUT_RANGE or not Progress.is_open(Vector3i(int(a.x), 0, int(a.y))): return {}
+		length += a.distance_to(b)
+		if absf((a - pr).angle_to(b - a)) > deg_to_rad(35): corners += 1
+	if length < 16 or length > 90: return {}
+	var r := clampf(length / 40.0, 0.5, 1.5) * (1.0 + 0.06 * mini(corners, 10))
+	return {"length": length, "corners": corners, "rating": snappedf(r, 0.01), "cost": int(length) * LAYOUT_COST}
+
+func set_layout(pts: Array) -> bool:
+	var chk := layout_check(pts)
+	if chk.is_empty() or not Economy.can_pay(chk.cost): return false
+	Economy.add(-chk.cost)
+	Progress.layouts[String(name)] = pts
+	_apply_layout(pts)
+	return true
+
+func _apply_layout(pts: Array) -> void:
+	var chk := layout_check(pts)
+	if chk.is_empty(): return
+	rating = chk.rating; ticket_mult = 1.0 + rating; prize_mult = 1.0 + rating * 0.8
+	var old := get_node_or_null("Layout")
+	if old: old.free()
+	var path := Path3D.new(); path.name = "Layout"; path.position = -position + Vector3.UP * 0.05
+	var cv := Curve3D.new(); cv.closed = true
+	for i in pts.size(): # Catmull-Rom-Tangenten
+		var p := Vector3(pts[i][0], 0, pts[i][1]) * TrafficSim.GRID
+		var t := (Vector3(pts[(i + 1) % pts.size()][0], 0, pts[(i + 1) % pts.size()][1]) - Vector3(pts[i - 1][0], 0, pts[i - 1][1])) * TrafficSim.GRID / 6.0
+		cv.add_point(p, -t, t)
+	path.curve = cv; add_child(path)
+	var csg := CSGPolygon3D.new(); csg.polygon = PackedVector2Array([Vector2(-1, 0), Vector2(1, 0), Vector2(1, 0.08), Vector2(-1, 0.08)])
+	csg.mode = CSGPolygon3D.MODE_PATH; csg.path_node = NodePath(".."); csg.path_interval = 1.0
+	csg.material = Art.mat(Art.PAL.asphalt); path.add_child(csg)
+
+## Zuschauer fahren zur nächsten Strecke; eine erreichbare Serienstrecke hat Vorrang (Serien-Rush).
 func _send_fan() -> void:
 	var best := PackedVector3Array()
+	var st := EventManager.series_track()
 	for t in get_tree().get_nodes_in_group("track"):
 		var p := TrafficSim.route(cell, t.cell)
+		if p.size() >= 2 and t.name == st:
+			best = p; break
 		if p.size() >= 2 and (best.is_empty() or p.size() < best.size()):
 			best = p
 	if best.is_empty():
@@ -139,7 +226,10 @@ func info() -> String:
 	match kind:
 		"supplier": t += "\nLiefert Teile alle %.0fs" % interval
 		"workshop": t += "\nTeile %d/%d · Wagen fertig %d%s" % [parts, RECIPE, cars, (" · Baut %d%%" % int(_build / BUILD_TIME * 100)) if _build >= 0.0 else ""]
-		"track": t += "\n%s · Starter %d/%d (getunt %d) · Fans %d" % [event, entries, MAX_ENTRIES, quality_sum - entries, fans]
+		"track":
+			t += "\n%s · Starter %d/%d (getunt %d) · Fans %d" % [event, entries, MAX_ENTRIES, quality_sum - entries, fans]
+			if own: t += "\n" + ("Bewertung %.2f · Miete %d €/Woche" % [rating, EventManager.rent(self)] if rating > 0 else "Kein Layout – Streckeneditor [E]")
+		"factory": t += "\nTeile %d/%d · Wagen %d%s" % [parts, RECIPE * FACTORY_BATCH, cars, (" · Charge %d%%" % int(_build / FACTORY_TIME * 100)) if _build >= 0.0 else ""]
 		"tuner": t += "\nWagen %d · Getunt %d%s" % [cars, tuned, (" · Tunt %d%%" % int(_build / TUNE_TIME * 100)) if _build >= 0.0 else ""]
 		"depot": t += "\nLager Teile %d/%d" % [parts, DEPOT_CAP]
 		"city": t += "\nZuschauer heute %d/%d" % [_fans_today, FANS_PER_DAY]

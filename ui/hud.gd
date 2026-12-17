@@ -2,6 +2,7 @@ extends CanvasLayer
 ## HUD: oben Status + Tempo, rechts Auftrags-Feed, links Ziele, unten Bau-Toolbar, Gebäude-Panel, Wochenbericht, Menü.
 ## Tasten: Leertaste Pause, 1/2/3 Tempo, R Straße, S Schnellstraße, K Kreisel, X Abriss, I Info, H Heatmap, L Lizenzen,
 ## F5/F9 Speichern/Laden, Esc Menü. M6: Lizenz-Panel (Tiers + Regionen), Gebäude setzen (Werkstatt/Tuner/Depot).
+## M7: Fabrik + Überführung [U] (T4), eigene Strecke + Streckeneditor [E] + Rennserie im Lizenz-Panel (T5).
 const WD := ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 const CARGO := {"parts": ["Teile", Art.PAL.parts], "car": ["Rennwagen", Art.PAL.car]}
 @export var builder: Node
@@ -28,8 +29,11 @@ var _toast_t := 0.0
 var _speed_before := 1.0
 var license := PanelContainer.new()
 var license_box := VBoxContainer.new()
+var _sold := 0 # an Städte verkaufte Wagen (Ziel Tier 4)
 ## Werkzeug -> benötigtes Tier
-const TOOL_TIER := {"roundabout": 2, "expressway": 3, "place:workshop": 2, "place:tuner": 3, "place:depot": 3}
+const TOOL_TIER := {"roundabout": 2, "expressway": 3, "place:workshop": 2, "place:tuner": 3, "place:depot": 3,
+	"overpass": 4, "place:factory": 4, "place:circuit": 5, "layout": 5}
+const MODES := ["road", "expressway", "overpass", "roundabout", "demolish", "info", "layout", "place:workshop", "place:tuner", "place:depot", "place:factory", "place:circuit"]
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -53,10 +57,12 @@ func _ready() -> void:
 	var tb := HBoxContainer.new(); bot.add_child(tb)
 	tools.road = _btn(tb, "Straße [R]", func(): set_tool("road"))
 	tools.expressway = _btn(tb, "Schnellstraße [S]", func(): set_tool("expressway"))
+	tools.overpass = _btn(tb, "Überführung [U]", func(): set_tool("overpass"))
 	tools.roundabout = _btn(tb, "Kreisel [K]", func(): set_tool("roundabout"))
-	for k in ["workshop", "tuner", "depot"]:
-		var names := {"workshop": "Werkstatt", "tuner": "Tuner", "depot": "Depot"}
+	for k in ["workshop", "tuner", "depot", "factory", "circuit"]:
+		var names := {"workshop": "Werkstatt", "tuner": "Tuner", "depot": "Depot", "factory": "Fabrik", "circuit": "Strecke"}
 		tools["place:" + k] = _btn(tb, "%s %s €" % [names[k], _fmt(Progress.PLACEABLE[k][0])], func(): set_tool("place:" + k))
+	tools.layout = _btn(tb, "Editor [E]", func(): set_tool("layout"))
 	tools.demolish = _btn(tb, "Abriss [X]", func(): set_tool("demolish"))
 	tools.info = _btn(tb, "Info [I]", func(): set_tool("info"))
 	tools.heat = _btn(tb, "Verkehr [H]", toggle_heatmap)
@@ -90,9 +96,14 @@ func _ready() -> void:
 	SaveSystem.saved.connect(func(): show_toast("Gespeichert"))
 	if not SaveSystem.started: open_menu(true)
 	else: menu.visible = false
-	EventManager.race_finished.connect(show_report)
+	EventManager.week_finished.connect(show_report)
 	OrderManager.changed.connect(_rebuild_feed)
+	OrderManager.delivered.connect(func(o): if o.to.kind == "city": _sold += 1)
 	GameClock.day_passed.connect(func(_d): _rebuild_feed())
+	builder.layout_done.connect(func(ok, chk):
+		if ok: show_toast("Layout gebaut · Bewertung %.2f · %d €" % [chk.rating, chk.cost])
+		elif chk.is_empty(): show_toast("Ungültig: 4–16 Punkte, max. %d Felder von der Strecke, Länge 16–90" % preload("res://scripts/building.gd").LAYOUT_RANGE)
+		else: show_toast("Zu teuer: %d €" % chk.cost))
 	set_tool("road")
 	_rebuild_feed()
 
@@ -126,10 +137,15 @@ func _btn(parent: Control, text: String, f: Callable) -> Button:
 
 func set_tool(t: String) -> void:
 	if Progress.tier < TOOL_TIER.get(t, 1): show_toast("Ab Tier %d [L]" % TOOL_TIER[t]); return
+	if t == "layout":
+		var target: Node = selected if selected != null and is_instance_valid(selected) and selected.is_in_group("circuit") else get_tree().get_first_node_in_group("circuit")
+		if target == null: show_toast("Erst eigene Strecke bauen"); return
+		builder.layout_target = target
+		show_toast("%s: Punkte klicken, Rechtsklick schließt die Runde" % target.name)
 	builder.enabled = t != "info"
 	if builder.enabled: builder.mode = t
-	for k in ["road", "expressway", "roundabout", "demolish", "info", "place:workshop", "place:tuner", "place:depot"]: tools[k].button_pressed = t == k
-	if builder.enabled: select(null)
+	for k in MODES: tools[k].button_pressed = t == k
+	if builder.enabled and t != "layout": select(null)
 
 ## Titel (title=true) oder Pause-Menü. Pausiert die Uhr.
 func open_menu(title := false) -> void:
@@ -164,20 +180,37 @@ func goals(t: int = Progress.tier) -> Array:
 		return [["Küste oder Gebirge freischalten [L]", Progress.regions.size() > 1],
 			["Zweite Werkstatt bauen", get_tree().get_nodes_in_group("workshop").size() > 1],
 			["Rennen auf einer zweiten Strecke", get_tree().get_nodes_in_group("track").size() > 1 and EventManager.player_races > 1],
-			["Tuner-Lizenz: 25.000 € + 200 Ruf", Progress.tier >= 3]]
+			[_lic(3), Progress.tier >= 3]]
+	if t >= 5:
+		return [["Eigene Strecke bauen", has.call("circuit")],
+			["Layout im Streckeneditor zeichnen [E]", get_tree().get_nodes_in_group("circuit").any(func(c): return c.rating > 0)],
+			["Rennserie planen [L]", EventManager.season > 0],
+			["Metropole freischalten", Progress.regions.has("metro")],
+			["Eine Meisterschaft beenden", EventManager.season > 1 or (EventManager.season == 1 and EventManager.series.is_empty())]]
+	if t == 4:
+		return [["Fabrik bauen", has.call("factory")],
+			["Wagen an eine Stadt verkaufen", OrderManager.done > 0 and Progress.has("car_sales") and _sold > 0],
+			["Überführung bauen [U]", builder.segments.any(func(sg): return sg.lanes == TrafficSim.OVERPASS)],
+			["Steppe freischalten", Progress.regions.has("steppe")],
+			[_lic(5), Progress.tier >= 5]]
 	if t >= 3:
 		return [["Tuningfirma bauen", has.call("tuner")],
 			["Depot als Puffer bauen", has.call("depot")],
 			["Getunten Wagen ins Rennen schicken", EventManager.last_report.get("tuned", 0) > 0 or Progress.team_races > 2],
-			["Alle Regionen freischalten", Progress.regions.size() == Progress.REGIONS.size()],
-			["Team-Level 3", Progress.team_level() >= 3]]
+			["Küste und Gebirge freischalten", Progress.regions.has("coast") and Progress.regions.has("mountain")],
+			["Team-Level 3", Progress.team_level() >= 3],
+			[_lic(4), Progress.tier >= 4]]
 	var w: Node = main.get_node_or_null("Werkstatt"); var k: Node = main.get_node_or_null("Kartbahn"); var c: Node = main.get_node_or_null("Hügelstadt")
 	var linked := func(a: Node, b: Node) -> bool: return a != null and b != null and TrafficSim.route(a.cell, b.cell).size() >= 2
 	return [["Teilelieferant → Werkstatt verbinden", get_tree().get_nodes_in_group("supplier").any(func(s): return linked.call(s, w))],
 		["Werkstatt → Kartbahn verbinden", linked.call(w, k)],
 		["Hügelstadt → Kartbahn (Zuschauer)", linked.call(c, k)],
 		["Erstes Rennen mit eigenem Wagen", EventManager.player_races > 0],
-		["Werkstatt-Lizenz: 5.000 € + 50 Ruf [L]", Progress.tier >= 2]]
+		[_lic(2), Progress.tier >= 2]]
+
+static func _lic(t: int) -> String:
+	var d: Array = Progress.TIERS[t - 1]
+	return "%s-Lizenz: %s € + %s Ruf [L]" % [d[0], _fmt(d[1]), _fmt(d[2])]
 
 func toggle_license() -> void:
 	license.visible = not license.visible
@@ -203,6 +236,24 @@ func _rebuild_license() -> void:
 			var b := _btn(license_box, "%s (%s): %s € + %d Ruf · ab Tier %d" % [r.name, r.event, _fmt(r.money), r.rep, r.tier], func():
 				if Progress.unlock(id): show_toast("%s freigeschaltet" % r.name))
 			b.disabled = not Progress.can_unlock(id)
+	if not Progress.has("series"): return
+	var sh := Label.new(); sh.text = "Rennserie"; sh.add_theme_font_size_override("font_size", 20); license_box.add_child(sh)
+	if EventManager.series.is_empty():
+		var cal := series_calendar()
+		var b := _btn(license_box, "Saison planen: %s\n%s €" % [" → ".join(cal), _fmt(EventManager.SERIES_FEE)], func():
+			if EventManager.start_series(series_calendar()): show_toast("Saison %d geplant" % EventManager.season))
+		b.disabled = cal.size() < 2 or not Economy.can_pay(EventManager.SERIES_FEE) or get_tree().get_nodes_in_group("circuit").is_empty()
+	else:
+		var se := EventManager.series
+		var l := Label.new(); l.text = "Saison %d · Runde %d/%d · nächste: %s\n%s" % [se.season, se.round + 1, se.calendar.size(), EventManager.series_track(),
+			"\n".join(EventManager.standings().slice(0, 5).map(func(e): return "%s  %d" % e))]
+		license_box.add_child(l)
+
+## Standard-Kalender: eigene Strecken zuerst, dann Strecken mit höchstem Preisgeld-Faktor, max. 6 Runden.
+func series_calendar() -> Array:
+	var t := get_tree().get_nodes_in_group("track")
+	t.sort_custom(func(a, b): return a.own and not b.own or (a.own == b.own and a.prize_mult > b.prize_mult))
+	return t.slice(0, 6).map(func(n): return String(n.name))
 
 func toggle_heatmap() -> void:
 	heatmap.visible = not heatmap.visible
@@ -213,9 +264,8 @@ func select(b: Node) -> void:
 	info_panel.visible = b != null
 	if b != null: info_label.text = b.info()
 
-func show_report(r: Dictionary) -> void:
-	var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "kein eigener Starter"
-	report_label.text = "Woche %d · %s (%s)\nSieger: %s\nEigene Plätze: %s\nZuschauer: %d  →  Tickets %d €\nPreisgeld: %d €\nStraßenunterhalt: -%d €\nRuf: %+d" % [r.week, r.track, r.event, r.winner, pl, r.fans, r.tickets, r.prize, r.upkeep, r.rep]
+func show_report(_w: Dictionary) -> void:
+	report_label.text = EventManager.week_text()
 	report.visible = true
 
 func _rebuild_feed() -> void:
@@ -268,6 +318,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_I: set_tool("info")
 			KEY_K: set_tool("roundabout")
 			KEY_S: set_tool("expressway")
+			KEY_U: set_tool("overpass")
+			KEY_E: set_tool("layout")
 			KEY_L: toggle_license()
 			KEY_X: set_tool("demolish")
 			KEY_F5: SaveSystem.save()

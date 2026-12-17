@@ -9,3 +9,7 @@ Docs: docs/playtest.md, docs/steam_page.md. Tests: chain_test, event_test, ui_te
 M6: Progress-Autoload (Tier 1–3 Lizenzen, Regionen Hügelland/Küste/Gebirge, Wolkendecke), Lizenz-Panel [L], Gebäude setzen (Werkstatt T2, Tuner/Depot T3),
 Schnellstraße [S] (2 Spuren, T3), Tuning (Qualität 2: mehr Belohnung + Pace), Team-Level, Event-Arten je Region (Langstrecke/Bergrennen), Gebirge-Straßen ×2.
 Balancing gestrafft: Tier 2 per Bot frühestens Woche 5 (vorher 2). Save v3. Tests: + balance_test, progress_test. Screenshot: tools/screenshot_m6.gd.
+M7 (0.7.0-ea): Tier 4 Hersteller (Fabrik, Autotransporter ×3, Wagenverkauf an Städte, Überführung [U]), Tier 5 Motorsport-Manager
+(eigene Strecke, Streckeneditor [E] mit Bewertung, Rennserie mit Kalender/Meisterschaft im Lizenz-Panel, Sponsoren, Streckenmiete),
+Regionen Steppe (Rallye) + Metropole (Stadtkurs), Wochenbericht über alle Strecken, Save v4. Balancing per Bot: T2 W5, T3 W17, T4 W33, T5 W55.
+Tests: + manager_test, progression_test (Tier-Korridore). Screenshot: tools/screenshot_m7.gd. EA-Plan: docs/early_access.md.

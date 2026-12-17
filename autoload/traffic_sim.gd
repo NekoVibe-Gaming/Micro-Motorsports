@@ -2,6 +2,7 @@ extends Node
 ## Straßengraph auf Rasterpunkten. Stau: Punkt-Gewicht steigt mit Fahrzeuglast.
 signal network_changed
 const GRID := 4.0
+const OVERPASS := 3 # "lanes"-Code: Überführung verbindet nur ihre Endpunkte (kreuzt andere Straßen ohne Knoten)
 var graph := AStar3D.new()
 var _ids := {} # Vector3i -> id
 var vload := {} # id -> Fahrzeuge in der Nähe
@@ -30,8 +31,9 @@ func has_node_at(c: Vector3i) -> bool:
 func add_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 	if a == b:
 		return
-	var cells := segment_cells(a, b)
-	if lanes > 1:
+	var cells: Array[Vector3i] = [a, b]
+	if lanes != OVERPASS: cells = segment_cells(a, b)
+	if lanes == 2:
 		for c in cells: wide[c] = wide.get(c, 0) + 1
 	for i in range(1, cells.size()):
 		var e := _edge(node_at(cells[i - 1]), node_at(cells[i]))
@@ -41,8 +43,9 @@ func add_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 
 ## Entfernt ein Segment; Kanten anderer Segmente bleiben erhalten.
 func remove_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
-	var cells := segment_cells(a, b)
-	if lanes > 1:
+	var cells: Array[Vector3i] = [a, b]
+	if lanes != OVERPASS: cells = segment_cells(a, b)
+	if lanes == 2:
 		for c in cells:
 			wide[c] = wide.get(c, 1) - 1
 			if wide[c] <= 0: wide.erase(c)

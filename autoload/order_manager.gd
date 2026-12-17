@@ -3,6 +3,7 @@ extends Node
 ## buffer = interne Nachschub-Aufträge (Depot/Tuner): ohne Belohnung/Strafe, niedrige Priorität.
 const QUALITY_BONUS := 0.6 # Belohnung × (1 + 0.6 × (Qualität-1)), Tuning = Qualität 2
 signal changed
+signal delivered(o: Dictionary) # Auftrag vollständig erfüllt
 var orders: Array[Dictionary] = []
 var done := 0 # erfüllte Aufträge (Telemetrie)
 var expired := 0
@@ -28,6 +29,7 @@ func deliver(o: Dictionary, q := 1) -> void:
 	o.delivered += 1; o.q = maxi(o.q, q)
 	if o.delivered >= o.amount:
 		orders.erase(o)
+		delivered.emit(o)
 		if not o.buffer:
 			done += 1
 			Economy.add(int(o.reward * (1.0 + QUALITY_BONUS * (o.q - 1))), o.rep * o.q)

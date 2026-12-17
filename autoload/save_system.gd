@@ -3,7 +3,7 @@ extends Node
 ## Laden = Welt zurücksetzen, Szene neu laden, Daten in main._ready anwenden.
 signal saved
 const PATH := "user://save.json"
-const VERSION := 3
+const VERSION := 4
 var pending := {} # wird von main.gd nach dem Aufbau angewendet
 var started := false # Titelmenü nur beim ersten Start
 
@@ -20,6 +20,7 @@ func snapshot() -> Dictionary:
 		b[n.name] = {"parts": n.parts, "cars": n.cars, "entries": n.entries, "fans": n.fans, "tuned": n.tuned, "quality_sum": n.quality_sum}
 	return {"v": VERSION, "day": GameClock.day, "money": Economy.money, "rep": Economy.reputation, "races": EventManager.player_races,
 		"tier": Progress.tier, "regions": Progress.regions, "placed": Progress.placed, "team": Progress.team_races,
+		"layouts": Progress.layouts, "series": EventManager.series, "season": EventManager.season,
 		"net": main.get_node("RoadBuilder").to_data() if main and main.has_node("RoadBuilder") else {},
 		"buildings": b,
 		"orders": OrderManager.orders.map(func(o): return {"to": String(o.to.name), "cargo": o.cargo, "amount": o.amount,
@@ -48,12 +49,15 @@ func new_game() -> void:
 
 func reset_world() -> void:
 	GameClock.reset(); Economy.reset(); Progress.reset(); TrafficSim.reset(); OrderManager.orders.clear(); EventManager.player_races = 0
+	EventManager.series = {}; EventManager.season = 0; EventManager.last_week = {}; EventManager.last_report = {}
 	OrderManager.done = 0; OrderManager.expired = 0
 
 ## Fortschritt vor dem Gebäudeaufbau (main spawnt Regionen/platzierte Gebäude danach).
 func apply_progress() -> void:
 	if pending.is_empty(): return
 	Progress.tier = int(pending.get("tier", 1)); Progress.team_races = int(pending.get("team", 0))
+	Progress.layouts = {}
+	for k in pending.get("layouts", {}): Progress.layouts[k] = pending.layouts[k].map(func(p): return [int(p[0]), int(p[1])])
 	Progress.regions = Array(pending.get("regions", ["hills"])); Progress.placed = Array(pending.get("placed", [])).map(func(d): return [d[0], int(d[1]), int(d[2]), d[3]])
 
 ## Aufruf aus main._ready, nachdem Gebäude stehen.
@@ -63,6 +67,12 @@ func apply(main: Node) -> void:
 	GameClock.day = int(d.day)
 	main.get_node("RoadBuilder").from_data(d.get("net", {}))
 	Economy.money = int(d.money); Economy.reputation = int(d.rep); EventManager.player_races = int(d.get("races", 0))
+	EventManager.season = int(d.get("season", 0)); EventManager.series = {}
+	var se: Dictionary = d.get("series", {})
+	if not se.is_empty():
+		var pts := {}
+		for k in se.points: pts[k] = int(se.points[k])
+		EventManager.series = {"calendar": Array(se.calendar), "round": int(se.round), "season": int(se.season), "points": pts}
 	for n in d.get("buildings", {}):
 		var b := main.get_node_or_null(NodePath(n))
 		if b: for k in d.buildings[n]: b.set(k, int(d.buildings[n][k]))
