@@ -1,5 +1,5 @@
 extends Node3D
-## M4: Startregion Hügelland mit Style-Pass (Toon, Pastell, Deko) + HUD. Simulation wie M3.
+## Startregion Hügelland (Vertical Slice M5): Gebäude, Deko, HUD; Spielstand via SaveSystem.apply.
 const BUILDINGS := [["supplier", Vector3i(-8, 0, -4), "Teile Nord"], ["supplier", Vector3i(-7, 0, 5), "Teile Süd"],
 	["workshop", Vector3i(2, 0, 0), "Werkstatt"], ["track", Vector3i(10, 0, 6), "Kartbahn"], ["city", Vector3i(0, 0, 12), "Hügelstadt"]]
 
@@ -14,6 +14,7 @@ func _ready() -> void:
 		var b := B.new(); b.kind = d[0]; b.cell = d[1]; b.name = d[2]
 		add_child(b)
 	_decorate()
+	SaveSystem.apply(self)
 
 func _environment() -> void:
 	var e := Environment.new()

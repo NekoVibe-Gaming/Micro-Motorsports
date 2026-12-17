@@ -6,6 +6,8 @@ const DAY_SECONDS := 20.0
 var speed := 1.0 # 0 = Pause, 1/2/3
 var day := 0
 var _t := 0.0
+func reset() -> void:
+	day = 0; _t = 0.0; speed = 1.0
 func _process(delta: float) -> void:
 	_t += delta * speed
 	if _t >= DAY_SECONDS:

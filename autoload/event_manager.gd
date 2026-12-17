@@ -4,8 +4,11 @@ signal race_finished(report: Dictionary)
 const FIELD := 8
 const PRIZES := [1000, 600, 400, 250, 150, 100, 50, 25]
 const TICKET := 15
+const UPKEEP_TILE := 1 # € pro Straßenkachel und Woche
+const UPKEEP_RB := 10
 var rng := RandomNumberGenerator.new()
 var last_report := {}
+var player_races := 0 # Rennen mit eigenem Starter
 
 func _ready() -> void:
 	GameClock.week_passed.connect(_on_week)
@@ -33,8 +36,10 @@ func race(track: Node, week: int) -> Dictionary:
 		if field[i].player:
 			prize += PRIZES[i]; rep += maxi(0, 3 - i); places.append(i + 1)
 	var tickets: int = track.fans * TICKET
-	Economy.add(prize + tickets, rep)
-	last_report = {"week": week, "track": track.name, "fans": track.fans, "tickets": tickets,
+	var upkeep: int = TrafficSim.edges.size() * UPKEEP_TILE + TrafficSim.roundabouts.size() * UPKEEP_RB
+	Economy.add(prize + tickets - upkeep, rep)
+	if places.size() > 0: player_races += 1
+	last_report = {"upkeep": upkeep, "week": week, "track": track.name, "fans": track.fans, "tickets": tickets,
 		"prize": prize, "rep": rep, "places": places, "winner": field[0].name}
 	track.entries = 0; track.fans = 0
 	race_finished.emit(last_report)
@@ -45,4 +50,4 @@ func report_text() -> String:
 		return "Noch kein Rennen"
 	var r := last_report
 	var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "kein Starter"
-	return "Woche %d · %s: %s · Sieger %s · Fans %d (%d €) · Preisgeld %d € · Ruf %+d" % [r.week, r.track, pl, r.winner, r.fans, r.tickets, r.prize, r.rep]
+	return "Woche %d · %s: %s · Sieger %s · Fans %d (%d €) · Preisgeld %d € · Unterhalt -%d € · Ruf %+d" % [r.week, r.track, pl, r.winner, r.fans, r.tickets, r.prize, r.upkeep, r.rep]

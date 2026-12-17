@@ -2,6 +2,8 @@ extends Node
 ## Aufträge: {to: Node, cargo: String, amount, sent, delivered, deadline: int (Tag), reward}
 signal changed
 var orders: Array[Dictionary] = []
+var done := 0 # erfüllte Aufträge (Telemetrie)
+var expired := 0
 
 func _ready() -> void:
 	GameClock.day_passed.connect(_on_day)
@@ -23,7 +25,7 @@ func deliver(o: Dictionary) -> void:
 		return # abgelaufen
 	o.delivered += 1
 	if o.delivered >= o.amount:
-		orders.erase(o)
+		orders.erase(o); done += 1
 		Economy.add(o.reward, 5)
 	changed.emit()
 
@@ -33,6 +35,6 @@ func days_left(o: Dictionary) -> int:
 func _on_day(day: int) -> void:
 	for o in orders.duplicate():
 		if day > o.deadline:
-			orders.erase(o)
+			orders.erase(o); expired += 1
 			Economy.add(-o.reward / 4, -3)
 	changed.emit()

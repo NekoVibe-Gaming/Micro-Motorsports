@@ -1,6 +1,6 @@
 extends CanvasLayer
-## M4 HUD: oben Status + Tempo, rechts Auftrags-Feed, unten Bau-Toolbar, Gebäude-Panel, Wochenbericht.
-## Tasten: Leertaste Pause, 1/2/3 Tempo, R Straße, I Info, H Heatmap, Esc Panel zu.
+## HUD: oben Status + Tempo, rechts Auftrags-Feed, links Ziele, unten Bau-Toolbar, Gebäude-Panel, Wochenbericht, Menü.
+## Tasten: Leertaste Pause, 1/2/3 Tempo, R Straße, K Kreisel, X Abriss, I Info, H Heatmap, F5/F9 Speichern/Laden, Esc Menü.
 const WD := ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 const CARGO := {"parts": ["Teile", Art.PAL.parts], "car": ["Rennwagen", Art.PAL.car]}
 @export var builder: Node
@@ -19,6 +19,12 @@ var tools := {}
 var selected: Node = null
 var _speed_btns := {}
 var _t := 0.0
+var menu := PanelContainer.new()
+var menu_box := VBoxContainer.new()
+var goals_label := Label.new()
+var toast := Label.new()
+var _toast_t := 0.0
+var _speed_before := 1.0
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -41,6 +47,8 @@ func _ready() -> void:
 	var bot := _panel(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -12))
 	var tb := HBoxContainer.new(); bot.add_child(tb)
 	tools.road = _btn(tb, "Straße [R]", func(): set_tool("road"))
+	tools.roundabout = _btn(tb, "Kreisel [K]", func(): set_tool("roundabout"))
+	tools.demolish = _btn(tb, "Abriss [X]", func(): set_tool("demolish"))
 	tools.info = _btn(tb, "Info [I]", func(): set_tool("info"))
 	tools.heat = _btn(tb, "Verkehr [H]", toggle_heatmap)
 	for k in tools: tools[k].toggle_mode = true
@@ -54,6 +62,19 @@ func _ready() -> void:
 	vb.add_child(report_label)
 	_btn(vb, "Weiter", func(): report.visible = false)
 	report.visible = false
+	# Ziele (Onboarding)
+	var gp := _panel(root, Control.PRESET_TOP_LEFT, Vector2(12, 80))
+	var gv := VBoxContainer.new(); gp.add_child(gv)
+	var gh := Label.new(); gh.text = "Ziele"; gh.add_theme_font_size_override("font_size", 22); gv.add_child(gh)
+	gv.add_child(goals_label)
+	# Toast + Menü
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	root.add_child(toast)
+	menu = _panel(root, Control.PRESET_CENTER, Vector2.ZERO); menu.add_child(menu_box)
+	menu_box.custom_minimum_size.x = 320; menu_box.add_theme_constant_override("separation", 10)
+	SaveSystem.saved.connect(func(): show_toast("Gespeichert"))
+	if not SaveSystem.started: open_menu(true)
+	else: menu.visible = false
 	EventManager.race_finished.connect(show_report)
 	OrderManager.changed.connect(_rebuild_feed)
 	GameClock.day_passed.connect(func(_d): _rebuild_feed())
@@ -89,9 +110,46 @@ func _btn(parent: Control, text: String, f: Callable) -> Button:
 	return b
 
 func set_tool(t: String) -> void:
-	builder.enabled = t == "road"
-	tools.road.button_pressed = t == "road"; tools.info.button_pressed = t == "info"
-	if t == "road": select(null)
+	builder.enabled = t in ["road", "roundabout", "demolish"]
+	if builder.enabled: builder.mode = t
+	for k in ["road", "roundabout", "demolish", "info"]: tools[k].button_pressed = t == k
+	if builder.enabled: select(null)
+
+## Titel (title=true) oder Pause-Menü. Pausiert die Uhr.
+func open_menu(title := false) -> void:
+	for c in menu_box.get_children(): c.queue_free()
+	var h := Label.new(); h.text = "Micro Motorsports" if title else "Pause"
+	h.add_theme_font_size_override("font_size", 34); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu_box.add_child(h)
+	if not menu.visible: _speed_before = maxf(GameClock.speed, 1.0)
+	GameClock.speed = 0.0
+	if title:
+		_btn(menu_box, "Neues Spiel", close_menu)
+		if SaveSystem.has_save(): _btn(menu_box, "Fortsetzen", func(): SaveSystem.started = true; SaveSystem.load_game())
+	else:
+		_btn(menu_box, "Weiter", close_menu)
+		_btn(menu_box, "Speichern [F5]", func(): SaveSystem.save(); close_menu())
+		if SaveSystem.has_save(): _btn(menu_box, "Laden [F9]", SaveSystem.load_game)
+		_btn(menu_box, "Neues Spiel", SaveSystem.new_game)
+	_btn(menu_box, "Beenden", func(): get_tree().quit())
+	menu.visible = true
+
+func close_menu() -> void:
+	SaveSystem.started = true
+	menu.visible = false; GameClock.speed = _speed_before
+
+func show_toast(t: String) -> void:
+	toast.text = t; _toast_t = 2.0
+
+## Onboarding-Ziele der Startregion, zustandsbasiert (überleben Laden).
+func goals() -> Array:
+	var main := builder.get_parent()
+	var w: Node = main.get_node_or_null("Werkstatt"); var k: Node = main.get_node_or_null("Kartbahn"); var c: Node = main.get_node_or_null("Hügelstadt")
+	var linked := func(a: Node, b: Node) -> bool: return a != null and b != null and TrafficSim.route(a.cell, b.cell).size() >= 2
+	return [["Teilelieferant → Werkstatt verbinden", get_tree().get_nodes_in_group("supplier").any(func(s): return linked.call(s, w))],
+		["Werkstatt → Kartbahn verbinden", linked.call(w, k)],
+		["Hügelstadt → Kartbahn (Zuschauer)", linked.call(c, k)],
+		["Erstes Rennen mit eigenem Wagen", EventManager.player_races > 0],
+		["Werkstatt-Lizenz: 5.000 € + 50 Ruf", Economy.money >= 5000 and Economy.reputation >= 50]]
 
 func toggle_heatmap() -> void:
 	heatmap.visible = not heatmap.visible
@@ -104,7 +162,7 @@ func select(b: Node) -> void:
 
 func show_report(r: Dictionary) -> void:
 	var pl: String = ", ".join(r.places.map(func(p): return "P%d" % p)) if r.places.size() > 0 else "kein eigener Starter"
-	report_label.text = "Woche %d · %s\nSieger: %s\nEigene Plätze: %s\nZuschauer: %d  →  Tickets %d €\nPreisgeld: %d €\nRuf: %+d" % [r.week, r.track, r.winner, pl, r.fans, r.tickets, r.prize, r.rep]
+	report_label.text = "Woche %d · %s\nSieger: %s\nEigene Plätze: %s\nZuschauer: %d  →  Tickets %d €\nPreisgeld: %d €\nStraßenunterhalt: -%d €\nRuf: %+d" % [r.week, r.track, r.winner, pl, r.fans, r.tickets, r.prize, r.upkeep, r.rep]
 	report.visible = true
 
 func _rebuild_feed() -> void:
@@ -132,6 +190,11 @@ func _process(dt: float) -> void:
 	badge.text = "EVENT-WOCHENENDE" if EventManager.is_weekend() else ""
 	for s in _speed_btns: _speed_btns[s].button_pressed = GameClock.speed == s
 	if selected != null and is_instance_valid(selected): info_label.text = selected.info()
+	var gl := goals(); var txt := ""
+	for g in gl: txt += ("✔ " if g[1] else "○ ") + g[0] + "\n"
+	if gl.all(func(g): return g[1]): txt += "Vertical Slice geschafft!"
+	goals_label.text = txt.strip_edges()
+	_toast_t -= 0.1; toast.visible = _toast_t > 0.0
 
 static func _fmt(n: int) -> String:
 	var s := str(absi(n)); var out := ""
@@ -148,8 +211,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_3: GameClock.speed = 3.0
 			KEY_R: set_tool("road")
 			KEY_I: set_tool("info")
+			KEY_K: set_tool("roundabout")
+			KEY_X: set_tool("demolish")
+			KEY_F5: SaveSystem.save()
+			KEY_F9: SaveSystem.load_game()
 			KEY_H: toggle_heatmap()
-			KEY_ESCAPE: select(null); report.visible = false
+			KEY_ESCAPE:
+				if menu.visible:
+					if SaveSystem.started: close_menu()
+				elif selected != null or report.visible: select(null); report.visible = false
+				else: open_menu()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not builder.enabled:
 		var hit = Plane.PLANE_XZ.intersects_ray(camera.project_ray_origin(e.position), camera.project_ray_normal(e.position))
 		if hit == null: return
