@@ -7,12 +7,32 @@ var vehicles: Array = []
 var last_ms := 0.0 # Dauer des letzten Ticks (Performance-Test)
 var _mm := {} # cargo -> MultiMeshInstance3D
 var _frame := 0
+var _grid := {} # Vector2i Bucket (BUCKET m) -> Fahrzeuge; für Abstandshaltung
+const BUCKET := 4.0
+
+func _bucket(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / BUCKET), floori(p.z / BUCKET))
+
+## Fahrzeug direkt voraus in gleicher Richtung (gleiche Spur)?
+func blocked(v: Node3D) -> bool:
+	var fwd: Vector3 = -v.basis.z
+	var seen := {}
+	for b in [_bucket(v.position), _bucket(v.position + fwd * 3.0)]:
+		if seen.has(b): continue
+		seen[b] = true
+		for o in _grid.get(b, []):
+			if o == v or not is_instance_valid(o): continue
+			var d: Vector3 = o.position - v.position
+			var ahead := d.dot(fwd)
+			if ahead > 0.1 and ahead < (v.length + o.length) * 0.5 + 0.8 and (d - fwd * ahead).length_squared() < 0.5 and (-o.basis.z).dot(fwd) > 0.3:
+				return true
+	return false
 
 func register(v: Node3D) -> void:
 	vehicles.append(v)
 
 func reset() -> void:
-	vehicles.clear()
+	vehicles.clear(); _grid.clear()
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
@@ -20,6 +40,12 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var cp := cam.global_position if cam else Vector3.ZERO
 	var far2 := LOD_DIST * LOD_DIST if cam else INF
+	_grid.clear()
+	for v in vehicles:
+		if not is_instance_valid(v): continue
+		var b := _bucket(v.position)
+		if _grid.has(b): _grid[b].append(v)
+		else: _grid[b] = [v]
 	var i := vehicles.size() - 1
 	while i >= 0:
 		var v = vehicles[i]

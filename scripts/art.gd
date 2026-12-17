@@ -11,7 +11,7 @@ const PAL := {
 	"tuner": Color(0.70, 0.56, 0.92), "depot": Color(0.62, 0.80, 0.70), "car_t": Color(0.70, 0.45, 0.95),
 	"sand": Color(0.96, 0.88, 0.68), "water": Color(0.50, 0.76, 0.92), "rock": Color(0.68, 0.66, 0.70), "snow": Color(0.97, 0.97, 1.0),
 	"cloud": Color(1.0, 1.0, 1.0), "factory": Color(0.95, 0.62, 0.55), "steppe": Color(0.86, 0.78, 0.55),
-	"metro": Color(0.78, 0.78, 0.82), "tower": Color(0.70, 0.78, 0.90),
+	"metro": Color(0.78, 0.78, 0.82), "walk": Color(0.86, 0.84, 0.80), "lane_y": Color(0.98, 0.82, 0.35), "tower": Color(0.70, 0.78, 0.90),
 }
 const TOON := preload("res://shaders/toon.gdshader")
 static var _mats := {}

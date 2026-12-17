@@ -30,7 +30,7 @@ func _initialize() -> void:
 	GC.speed = 1.0
 	for i in 40: v.tick(0.1)
 	TS._lt = 0.0
-	chk.call("red stop", v.position.z < -12 * 4 - 2.0 and v.position.z > -12 * 4 - 2.7)
+	chk.call("red stop", v.position.z < -12 * 4 - 1.0 and v.position.z > -12 * 4 - 4.0 and absf(v.position.x + TS.LANE) < 0.1)
 	TS._lt = TS.LIGHT_CYCLE + 0.1
 	for i in 40: v.tick(0.1)
 	chk.call("green go", v.position.x > 1.0)

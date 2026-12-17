@@ -28,6 +28,9 @@ var _preview := MeshInstance3D.new()
 signal layout_done(ok: bool, chk: Dictionary)
 var _mat: Material
 var _ghost := MeshInstance3D.new()
+var _net := MeshInstance3D.new() # ebenerdiges Straßennetz als ein Mesh (Gehweg, Asphalt, Markierungen, Haltelinien)
+var _dirty := false
+const GROUND := [1, 2, 6]
 
 func _ready() -> void:
 	_mat = Art.mat(Art.PAL.asphalt)
@@ -38,6 +41,8 @@ func _ready() -> void:
 	_ghost.material_override = gm
 	_ghost.visible = false
 	add_child(_ghost)
+	_net.material_override = Art.mat(Color.WHITE); add_child(_net)
+	TrafficSim.network_changed.connect(func(): _dirty = true)
 	_preview.mesh = ImmediateMesh.new(); _preview.material_override = Art.mat(Art.PAL.kerb_r); add_child(_preview)
 
 func _mouse_cell():
@@ -46,6 +51,7 @@ func _mouse_cell():
 	return null if hit == null else TrafficSim.snap(hit)
 
 func _process(_dt: float) -> void:
+	if _dirty: _dirty = false; _rebuild_net()
 	var c = _mouse_cell()
 	if not enabled: _start = null
 	if not (mode == "road" or LANES.has(mode)): _start = null
@@ -110,6 +116,11 @@ func build(a: Vector3i, b: Vector3i, free := false, lanes := 1) -> bool:
 	if a == b or cost < 0 or not (free or Economy.can_pay(cost)):
 		return false
 	if not free: Economy.add(-cost)
+	if lanes in GROUND: # Darstellung übernimmt das Netz-Mesh
+		var n := Node3D.new(); n.add_to_group("road"); add_child(n)
+		TrafficSim.add_road(a, b, lanes)
+		segments.append({"a": a, "b": b, "mesh": n, "lanes": lanes, "cost": cost})
+		return true
 	var m := MeshInstance3D.new(); m.mesh = BoxMesh.new()
 	m.material_override = Art.mat(Art.PAL.rock.darkened(0.3)) if lanes == TrafficSim.TUNNEL else _mat
 	m.add_child(_line(0.0, Art.PAL.kerb_r if lanes == TrafficSim.PRIORITY else Art.PAL.line)); add_child(m); m.add_to_group("road")
@@ -218,3 +229,53 @@ func _place_segment(m: MeshInstance3D, a: Vector3i, b: Vector3i, lanes := 1) -> 
 		if l.mesh is BoxMesh and not l.has_meta("rail"): (l.mesh as BoxMesh).size = Vector3(0.14, 0.02, dist); l.position.y = 0.06
 	m.position = (pa + pb) / 2.0 + Vector3.UP * LIFT.get(lanes, 0.0)
 	m.look_at_from_position(m.position, pb, Vector3.UP)
+
+## Netz-Mesh aus den ebenerdigen Kanten: Gehweg (breit, hell), Asphalt, gestrichelte Mittellinie (Schnellstraße: doppelt),
+## Kreuzungen ohne Mittellinie mit Haltelinien. Ein Mesh mit Vertex-Farben (Toon-Shader).
+func _rebuild_net() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
+	var g := TrafficSim.GRID
+	var w := TrafficSim.ROAD_W
+	var nodes := {}
+	var es := []
+	for e in TrafficSim.ground:
+		var pa: Vector3 = TrafficSim.graph.get_point_position(e.x); var pb: Vector3 = TrafficSim.graph.get_point_position(e.y)
+		var ca := TrafficSim.snap(pa); var cb := TrafficSim.snap(pb)
+		var ww := w * (1.35 if TrafficSim.wide.has(ca) and TrafficSim.wide.has(cb) else 1.0)
+		es.append([pa, pb, ca, cb, ww]); nodes[ca] = maxf(nodes.get(ca, 0.0), ww); nodes[cb] = maxf(nodes.get(cb, 0.0), ww)
+	var walk := Art.PAL.walk; var asph := Art.PAL.asphalt; var line := Art.PAL.line
+	for l in [[walk, 1.0, 0.03], [asph, 0.0, 0.06]]:
+		for e in es: _quad(st, e[0], e[1], e[4] / 2.0 + l[1], l[2], l[0])
+		for c in nodes: _disc(st, Vector3(c) * g, nodes[c] / 2.0 + l[1], l[2], l[0])
+	for e in es:
+		var ja: bool = TrafficSim.degree(e[2]) > 2; var jb: bool = TrafficSim.degree(e[3]) > 2
+		var ew: float = e[4]; var e0: Vector3 = e[0]; var e1: Vector3 = e[1]
+		var d: Vector3 = (e1 - e0).normalized(); var len: float = e0.distance_to(e1)
+		var s0: float = ew * 0.55 if ja else 0.0; var s1: float = len - (ew * 0.55 if jb else 0.0)
+		var pr := TrafficSim.prio.has(e[2]) and TrafficSim.prio.has(e[3])
+		var col: Color = Art.PAL.kerb_r if pr else (Art.PAL.lane_y if e[4] > w else line)
+		var right := d.cross(Vector3.UP)
+		var offs := [-0.12, 0.12] if e[4] > w else [0.0]
+		var t: float = s0
+		while t < s1 - 0.05:
+			var t2: float = minf(t + (s1 - s0 if ew > w else 1.0), s1)
+			for o in offs: _quad(st, e[0] + d * t + right * o, e[0] + d * t2 + right * o, 0.06, 0.075, col)
+			t = t2 + 0.8
+		for j in [[ja, e[0], d], [jb, e[1], -d]]: # Haltelinie auf der ankommenden Spur
+			if not j[0]: continue
+			var dd: Vector3 = j[2]; var rr := (-dd).cross(Vector3.UP)
+			var p0: Vector3 = j[1] + dd * (e[4] * 0.55) + rr * 0.15
+			_quad(st, p0, p0 + rr * (e[4] / 2.0 - 0.3), 0.12, 0.075, line)
+	_net.mesh = st.commit() if es.size() > 0 else null
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, hw: float, y: float, col: Color) -> void:
+	var r := (b - a).normalized().cross(Vector3.UP) * hw
+	var v := [a - r, b - r, b + r, a + r]
+	st.set_color(col)
+	for k in [0, 1, 2, 0, 2, 3]: st.add_vertex(v[k] + Vector3.UP * y)
+
+func _disc(st: SurfaceTool, c: Vector3, r: float, y: float, col: Color) -> void:
+	st.set_color(col)
+	for i in 12:
+		var a0 := TAU * i / 12.0; var a1 := TAU * (i + 1) / 12.0
+		for p in [Vector3.ZERO, Vector3(cos(a1), 0, sin(a1)) * r, Vector3(cos(a0), 0, sin(a0)) * r]: st.add_vertex(c + p + Vector3.UP * y)

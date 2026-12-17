@@ -16,10 +16,15 @@ var roundabouts := {} # Vector3i -> true; Kreisverkehr: Last zählt nur 40 %
 var wide := {} # Vector3i -> Anzahl Schnellstraßen-Segmente (2 Spuren: Last zählt 50 %)
 var lights := {} # Vector3i -> true; Ampel: Last zählt 60 %, Fahrzeuge warten bei Rot (Phase je Achse)
 var prio := {} # Vector3i -> Anzahl Prioritätsspur-Segmente
+var ground := {} # Vector2i Kante -> Anzahl ebenerdiger Segmente (für das Straßen-Mesh)
 var _lt := 0.0
+## Fahrspuren (Rechtsverkehr): Fahrzeuge fahren rechts der Mittellinie, Abbiegen als Bogen.
+const LANE := GRID * 0.22
+const TURN_R := GRID * 0.45
+const ROAD_W := GRID * 0.8 # Fahrbahnbreite (2 Spuren)
 
 func reset() -> void:
-	graph = AStar3D.new(); _ids.clear(); vload.clear(); edges.clear(); roundabouts.clear(); wide.clear(); lights.clear(); prio.clear()
+	graph = AStar3D.new(); _ids.clear(); vload.clear(); edges.clear(); roundabouts.clear(); wide.clear(); lights.clear(); prio.clear(); ground.clear()
 
 func snap(p: Vector3) -> Vector3i:
 	return Vector3i(roundi(p.x / GRID), 0, roundi(p.z / GRID))
@@ -48,6 +53,7 @@ func add_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 	for i in range(1, cells.size()):
 		var e := _edge(node_at(cells[i - 1]), node_at(cells[i]))
 		edges[e] = edges.get(e, 0) + 1
+		if not lanes in CROSSFREE: ground[e] = ground.get(e, 0) + 1
 		graph.connect_points(e.x, e.y, true)
 	network_changed.emit()
 
@@ -64,6 +70,9 @@ func remove_road(a: Vector3i, b: Vector3i, lanes := 1) -> void:
 		if not (_ids.has(cells[i - 1]) and _ids.has(cells[i])): continue
 		var e := _edge(_ids[cells[i - 1]], _ids[cells[i]])
 		edges[e] = edges.get(e, 1) - 1
+		if not lanes in CROSSFREE:
+			ground[e] = ground.get(e, 1) - 1
+			if ground[e] <= 0: ground.erase(e)
 		if edges[e] <= 0:
 			edges.erase(e); graph.disconnect_points(e.x, e.y, true)
 	network_changed.emit()
@@ -106,6 +115,41 @@ func route(from: Vector3i, to: Vector3i) -> PackedVector3Array:
 	if not (_ids.has(from) and _ids.has(to)):
 		return PackedVector3Array()
 	return graph.get_point_path(_ids[from], _ids[to])
+
+## Knotenpfad → Fahrspur: kollineare Punkte zusammengefasst (Ampelknoten bleiben), rechts versetzt, Ecken als Bögen, Wenden am Sackende.
+func lane_path(p: PackedVector3Array) -> PackedVector3Array:
+	if p.size() < 2: return p
+	var k := PackedVector3Array([p[0]])
+	for i in range(1, p.size() - 1):
+		var d1 := (p[i] - k[k.size() - 1]).normalized(); var d2 := (p[i + 1] - p[i]).normalized()
+		if d1.dot(d2) < 0.999 or lights.has(snap(p[i])): k.append(p[i])
+	k.append(p[p.size() - 1])
+	var out := PackedVector3Array()
+	var n := k.size()
+	for i in n:
+		var din := (k[i] - k[i - 1]).normalized() if i > 0 else (k[1] - k[0]).normalized()
+		var dout := (k[i + 1] - k[i]).normalized() if i < n - 1 else din
+		var rin := din.cross(Vector3.UP) * LANE; var rout := dout.cross(Vector3.UP) * LANE
+		var cs := din.dot(dout)
+		if i == 0 or i == n - 1 or cs > 0.999:
+			out.append(k[i] + rin); continue
+		if cs < -0.95: # Wende
+			out.append(k[i] + rin); out.append(k[i] + din * LANE); out.append(k[i] + rout); continue
+		var r := minf(TURN_R, minf((k[i] - k[i - 1]).length(), (k[i + 1] - k[i]).length()) * 0.45)
+		var ctrl := k[i] + (rin + rout) / (1.0 + cs)
+		var a := ctrl - din * r; var b := ctrl + dout * r
+		for j in 5:
+			var t := j / 4.0
+			out.append(a.lerp(ctrl, t).lerp(ctrl.lerp(b, t), t))
+	return out
+
+## Grad eines Knotens im ebenerdigen Netz (Kreuzung ab 3).
+func degree(c: Vector3i) -> int:
+	if not _ids.has(c): return 0
+	var id: int = _ids[c]
+	var n := 0
+	for o in graph.get_point_connections(id): if ground.has(_edge(id, o)): n += 1
+	return n
 
 func add_load(pos: Vector3, d: int) -> void:
 	var c := snap(pos)
