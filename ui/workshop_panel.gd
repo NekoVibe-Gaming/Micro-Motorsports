@@ -20,7 +20,7 @@ func _ready() -> void:
 	env.background_color = Color(0.97, 0.9, 0.8); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.9, 0.88, 0.92); env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; we.environment = env; vp.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, -30, 0); sun.light_color = Color(1, 0.92, 0.8); sun.shadow_enabled = true; vp.add_child(sun)
-	var cam := Camera3D.new(); cam.position = Vector3(0, 2.3, 4.4); cam.fov = 34; vp.add_child(cam); cam.look_at(Vector3(0, 0.3, 0))
+	var cam := Camera3D.new(); cam.position = Vector3(0, 2.7, 5.4); cam.fov = 34; vp.add_child(cam); cam.look_at(Vector3(0, 0.3, 0))
 	var k := Kit.new(); k.cyl(Vector3(0, -0.05, 0), 1.6, 0.05, Color(0.78, 0.77, 0.75), 40)
 	_pivot = Node3D.new(); vp.add_child(_pivot)
 	var plate := Node3D.new(); vp.add_child(plate); Art.mesh_node(plate, k.commit())
@@ -63,6 +63,21 @@ func _refresh() -> void:
 	for k in _bars: _bars[k].value = 100.0 * st[k] / MAXV[k]
 	for c in _slots.get_children(): c.queue_free()
 	var home := ws.state in ["home", "service"]
+	_pivot.scale = Vector3.ONE * {"kart": 1.0, "rally": 0.58, "gt": 0.47}[ws.car.car_class]
+	# Klasse / Umbau
+	var crow := HBoxContainer.new(); _slots.add_child(crow)
+	var cl := Label.new(); cl.text = "Klasse\n" + ws.car.class_name_de(); cl.custom_minimum_size.x = 92; cl.add_theme_font_size_override("font_size", 14); crow.add_child(cl)
+	for cls in CarSetup.ORDER:
+		var c: Dictionary = CarSetup.CLASSES[cls]
+		var cb := Button.new(); cb.custom_minimum_size = Vector2(108, 50); cb.add_theme_font_size_override("font_size", 13)
+		var cur: bool = ws.car.car_class == cls
+		var lower: bool = CarSetup.ORDER.find(cls) < CarSetup.ORDER.find(ws.car.car_class)
+		var lk: bool = EconomyManager.fame < c.fame
+		cb.text = "Aktiv:\n" + c.name if cur else (c.name if lower else (c.name + "\nab Ruhm %d" % c.fame if lk else c.name + "-Umbau\n$%d" % c.cost))
+		cb.disabled = cur or lower or lk or not home
+		if cur: cb.add_theme_color_override("font_disabled_color", Color(0.15, 0.55, 0.25))
+		cb.pressed.connect(func(): if ws.upgrade_class(cls): hud.part_bought())
+		crow.add_child(cb)
 	for s in 4:
 		var row := HBoxContainer.new(); _slots.add_child(row)
 		var cur := ws.car.part(s)

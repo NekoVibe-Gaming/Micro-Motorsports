@@ -49,6 +49,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom_target = maxf(14.0, _zoom_target * 0.88)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(240.0, _zoom_target * 1.12)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(300.0, _zoom_target * 1.12)
 	elif e is InputEventMouseMotion and _drag:
 		rotate_y(-e.relative.x * 0.006)

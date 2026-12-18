@@ -3,7 +3,7 @@ extends Node
 signal road_changed(cell: Vector2i, added: bool)
 signal site_added(site: Node3D)
 const CELL := 4.0
-const SIZE := Vector2i(56, 40)
+const SIZE := Vector2i(72, 50)
 const ROAD_COST := 10
 var roads: Dictionary = {} ## Vector2i -> bool (true = fest, nicht abreißbar)
 var blocked: Dictionary = {} ## Vector2i -> Node (Gebäude/Strecken)

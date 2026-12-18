@@ -5,15 +5,21 @@ extends Site
 signal race_started(track: RaceTrack)
 signal race_finished(track: RaceTrack, results: Array)
 signal lap_record(track: RaceTrack, runner: Node3D, time: float)
-enum Kind { SPRINT, DRIFT }
+enum Kind { SPRINT, DRIFT, RALLY, GT }
+const CLASSES := {Kind.SPRINT: ["kart", "rally"], Kind.DRIFT: ["kart", "rally", "gt"], Kind.RALLY: ["rally", "gt"], Kind.GT: ["gt"]}
+const FACTOR := [1.0, 1.4, 1.3, 1.6]
 const LAYOUTS := {
 	Kind.SPRINT: [Vector2(-0.1, 0.8), Vector2(0.62, 0.8), Vector2(0.97, 0.35), Vector2(0.9, -0.5), Vector2(0.55, -0.82), Vector2(0.2, -0.6),
 		Vector2(-0.08, -0.1), Vector2(-0.42, -0.72), Vector2(-0.85, -0.78), Vector2(-1.0, 0.05), Vector2(-0.8, 0.78)],
 	Kind.DRIFT: [Vector2(-0.1, 0.88), Vector2(0.55, 0.88), Vector2(0.95, 0.45), Vector2(0.45, 0.1), Vector2(0.92, -0.35), Vector2(0.72, -0.9),
 		Vector2(0.05, -0.72), Vector2(-0.2, -0.2), Vector2(-0.85, -0.55), Vector2(-0.98, 0.25), Vector2(-0.8, 0.86)],
+	Kind.RALLY: [Vector2(-0.1, 0.85), Vector2(0.5, 0.7), Vector2(0.9, 0.85), Vector2(0.95, 0.1), Vector2(0.6, -0.2), Vector2(0.85, -0.8),
+		Vector2(0.2, -0.85), Vector2(-0.05, -0.3), Vector2(-0.5, -0.85), Vector2(-0.95, -0.5), Vector2(-0.7, 0.1), Vector2(-0.95, 0.7)],
+	Kind.GT: [Vector2(-0.2, 0.82), Vector2(0.7, 0.82), Vector2(0.97, 0.4), Vector2(0.92, -0.6), Vector2(0.6, -0.85), Vector2(-0.1, -0.85),
+		Vector2(-0.35, -0.4), Vector2(-0.75, -0.75), Vector2(-0.98, -0.2), Vector2(-0.85, 0.75)],
 }
 const INTERVAL := 45.0
-const WIDTH := 5.2
+var width := 5.2
 @export var kind: Kind = Kind.SPRINT
 @export var title := "Sprint-Strecke"
 @export var laps := 3
@@ -40,17 +46,25 @@ var _pit: Node3D
 func site_name() -> String:
 	return title
 
-func prize_base() -> int:
-	return [350, 900][kind] + difficulty * 300
+func classes() -> Array:
+	return CLASSES[kind]
 
-func fame_table() -> Array:
-	return [[6, 4, 2, 1], [14, 9, 5, 2]][kind]
+## Siegprämie je Klasse (Klassenfaktor × Streckenfaktor).
+func prize_for(cls: String) -> int:
+	return int(350.0 * CarSetup.CLASSES[cls].mult * FACTOR[kind]) + difficulty * 200
+
+func prize_base() -> int:
+	return prize_for(classes()[-1])
+
+func fame_for(cls: String) -> Array:
+	var m: float = [1.0, 1.6, 1.4, 2.0][kind] * (1.0 + CarSetup.ORDER.find(cls) * 0.5)
+	return [6, 4, 2, 1].map(func(f): return int(round(f * m)))
 
 func fan_demand() -> int:
 	return clampi(4 + EconomyManager.fame / 12, 4, 14)
 
-func allows(_ws: Node3D) -> bool:
-	return true
+func allows(ws: Node3D) -> bool:
+	return ws.car.car_class in classes()
 
 func time_to_start() -> float:
 	return _t if state == "waiting" else 999.0
@@ -98,14 +112,18 @@ func _make_layout() -> void:
 func _render() -> void:
 	var k := Kit.new()
 	var loop := pts.duplicate(); loop.append(pts[0])
-	var hw := WIDTH * 0.5
-	k.ribbon(loop, -hw - 2.2, hw + 2.2, 0.025, Art.PAL.grass.lightened(0.08)) # Randstreifen
-	k.ribbon(loop, -hw, hw, 0.05, Color(0.27, 0.275, 0.29))
-	k.ribbon(loop, -hw + 0.18, -hw + 0.32, 0.065, Art.PAL.line)
-	k.ribbon(loop, hw - 0.32, hw - 0.18, 0.065, Art.PAL.line)
-	# Curbs nur in Kurven (rot/weiß)
+	var hw := width * 0.5
+	var gravel := kind == Kind.RALLY
+	k.ribbon(loop, -hw - 2.2, hw + 2.2, 0.025, Art.PAL.grass.lightened(0.08) if not gravel else Color(0.6, 0.62, 0.34)) # Randstreifen
+	k.ribbon(loop, -hw, hw, 0.05, Color(0.27, 0.275, 0.29) if not gravel else Color(0.7, 0.58, 0.42))
+	if gravel:
+		k.ribbon(loop, -hw * 0.55, -hw * 0.35, 0.058, Color(0.62, 0.5, 0.36)); k.ribbon(loop, hw * 0.35, hw * 0.55, 0.058, Color(0.62, 0.5, 0.36)) # Fahrspuren
+	else:
+		k.ribbon(loop, -hw + 0.18, -hw + 0.32, 0.065, Art.PAL.line)
+		k.ribbon(loop, hw - 0.32, hw - 0.18, 0.065, Art.PAL.line)
+	# Curbs nur in Kurven (rot/weiß), nicht auf Schotter
 	var seg := PackedVector3Array()
-	for i in pts.size() + 1:
+	for i in (pts.size() + 1 if not gravel else 0):
 		var on := absf(curv[i % pts.size()]) > 0.035
 		if on: seg.append(pts[i % pts.size()])
 		if (not on or i == pts.size()) and seg.size() > 2:
@@ -132,7 +150,7 @@ func _render() -> void:
 	for i in 10:
 		for j in 2:
 			var c := Color.WHITE if (i + j) % 2 == 0 else Color(0.08, 0.08, 0.09)
-			var p := pts[0] + r0 * (-hw + (i + 0.5) * WIDTH / 10.0) + d0 * (j - 0.5) * 0.52
+			var p := pts[0] + r0 * (-hw + (i + 0.5) * width / 10.0) + d0 * (j - 0.5) * 0.52
 			k.box(p + Vector3(0, 0.07, 0), Vector3(0.52, 0.02, 0.52), c, atan2(d0.x, d0.z))
 	Art.mesh_node(self, k.commit())
 
@@ -140,11 +158,11 @@ func _props() -> void:
 	var d0 := (pts[1] - pts[0]).normalized(); var r0 := d0.cross(Vector3.UP)
 	var yaw := atan2(d0.x, d0.z)
 	var out := r0 if r0.dot(pts[0]) > 0 else -r0 # außen = weg vom Mittelpunkt
-	var hw := WIDTH * 0.5
+	var hw := width * 0.5
 	# Tribüne außen an der Start-Geraden, Blick zur Strecke
 	var gs_yaw := atan2(out.x, out.z)
 	Art.mesh_node(self, Props.grandstand(14.0, rect.position.x), pts[0] + out * (hw + 6.8) - d0 * 2.0, gs_yaw)
-	Art.mesh_node(self, Props.gantry(WIDTH + 1.4), pts[0], yaw + PI * 0.5)
+	Art.mesh_node(self, Props.gantry(width + 1.4), pts[0], yaw + PI * 0.5)
 	Art.mesh_node(self, Props.barrier(10.0), pts[0] + out * (hw + 2.6) + d0 * 11.0, yaw + PI * 0.5)
 	Art.mesh_node(self, Props.barrier(10.0), pts[0] + out * (hw + 2.6) - d0 * 14.0, yaw + PI * 0.5)
 	# Boxen an der Einfahrt, parallel zum Rand
@@ -157,7 +175,7 @@ func _props() -> void:
 	var h := _half() + Vector2(6.0, 6.0)
 	for i in 26:
 		var p := Vector3(rng.randf_range(-1, 1) * h.x, 0, rng.randf_range(-1, 1) * h.y)
-		if _dist_to_track(p) < WIDTH + 5.0 or p.distance_to(edge) < 12.0 or p.distance_to(pts[0] + out * (hw + 6.0)) < 10.0: continue
+		if _dist_to_track(p) < width + 5.0 or p.distance_to(edge) < 12.0 or p.distance_to(pts[0] + out * (hw + 6.0)) < 10.0: continue
 		var m := Art.kmodel("nature-kit/" + ["tree_cone", "tree_default", "plant_bushLarge", "rock_largeA", "tree_oak", "flower_yellowA"][i % 6], rng.randf_range(1.6, 3.8))
 		m.position = p; m.rotation.y = rng.randf() * TAU; add_child(m)
 	# Reifenstapel außen an engen Kurven
@@ -196,8 +214,8 @@ func _refresh_pit() -> void:
 	var f := facing(); var fw := Vector3(sin(f), 0, cos(f)); var side := fw.cross(Vector3.UP)
 	var base := GridManager.to_world(entrance_cell()) - center() - fw * 9.0
 	for i in waiting.size():
-		var k := CustomizableCar.new(); k.setup = waiting[i].car; k.scale = Vector3.ONE * 1.5
-		k.position = base + side * (i * 2.4 - 2.0); k.rotation.y = f; _pit.add_child(k)
+		var k := CustomizableCar.new(); k.setup = waiting[i].car; k.scale = Vector3.ONE * CustomizableCar.view_scale(k.setup.car_class)
+		k.position = base + side * (i * 3.0 - 2.0); k.rotation.y = f; _pit.add_child(k)
 
 func _process(dt: float) -> void:
 	dt *= GameClock.speed
@@ -237,9 +255,14 @@ func _start_countdown() -> void:
 	for ws in waiting: setups.append({"setup": ws.car, "ws": ws})
 	var rng := RandomNumberGenerator.new(); rng.seed = race_no * 97 + rect.position.x
 	var names := ["Bruno", "Lia", "Kenji", "Mara", "Tomás", "Ivy"]
+	# KI fährt die höchste Klasse der Teilnehmer, sonst die Einstiegsklasse der Strecke
+	var cls: String = classes()[0]
+	for st in setups:
+		if CarSetup.ORDER.find(st.setup.car_class) > CarSetup.ORDER.find(cls): cls = st.setup.car_class
 	while setups.size() < 4:
 		var ai := PartsDB.stock_setup(names[(setups.size() + race_no) % names.size()], Art.LIVERY[(setups.size() * 3 + race_no) % Art.LIVERY.size()])
-		var lvl := clampi(difficulty + kind + int(race_no / 6) + rng.randi_range(-1, 0), 0, 2)
+		ai.car_class = cls
+		var lvl := clampi(difficulty + mini(kind, 1) + int(race_no / 6) + rng.randi_range(-1, 0), 0, 2)
 		for s in 4:
 			var opts: Array = PartsDB.for_slot(s)
 			var t := clampi(rng.randi_range(lvl - 1, lvl), 0, opts.size() - 1)
@@ -248,7 +271,7 @@ func _start_countdown() -> void:
 	for i in setups.size():
 		var r := RaceRunner.new()
 		r.track = self; r.setup = setups[i].setup; r.ws = setups[i].ws
-		r.lane = [-1.1, 1.1][i % 2]; r.s = -3.2 * (i / 2) - 1.5 * (i % 2) - 1.0
+		r.lane = [-1.1, 1.1][i % 2] * width / 5.2; r.s = -(3.2 if cls == "kart" else 5.5) * (i / 2) - 1.5 * (i % 2) - 1.0
 		r.ai_noise = rng.randf_range(0.93, 1.0) if r.ws == null else 1.0
 		add_child(r); runners.append(r)
 		if r.ws: r.ws.racing()
@@ -276,8 +299,8 @@ func _finish() -> void:
 	var pot := 0
 	for i in runners.size():
 		var r: RaceRunner = runners[i]
-		var money := int(prize_base() * prize[mini(i, 3)]) if r.ws else 0
-		var fame: int = fame_table()[mini(i, 3)] if r.ws else 0
+		var money := int(prize_for(r.setup.car_class) * prize[mini(i, 3)]) if r.ws else 0
+		var fame: int = fame_for(r.setup.car_class)[mini(i, 3)] if r.ws else 0
 		res.append({"pos": i + 1, "name": r.setup.car_name, "time": r.total, "best": r.best, "player": r.ws != null, "money": money})
 		if r.ws:
 			pot += money

@@ -29,7 +29,7 @@ func _build() -> void:
 	Art.mesh_node(self, Props.garage(long * 0.62, 4.6, Color(0.86, 0.27, 0.22)), -f * 1.2, facing())
 	for i in 3:
 		Art.mesh_node(self, Props.tires(2 + i % 2), -f * 1.0 + f.cross(Vector3.UP) * (long * 0.38 + (i % 2) * 0.8) + f * (i * 0.8 - 1.0))
-	_parked = CustomizableCar.new(); _parked.scale = Vector3.ONE * 1.5
+	_parked = CustomizableCar.new(); _parked.scale = Vector3.ONE * CustomizableCar.view_scale(car.car_class)
 	_parked.position = f * (rect.size.y * 2.0 - 1.4) + f.cross(Vector3.UP) * 2.6
 	_parked.rotation.y = facing() + PI * 0.5
 	add_child(_parked); _parked.setup = car
@@ -104,7 +104,7 @@ func _try_dispatch(dt: float) -> void:
 		if p.is_empty(): continue
 		var eta: float = p.size() * GridManager.CELL / 7.0 + 2.0
 		if t.time_to_start() < eta: continue
-		if t.prize_base() > bp: bp = t.prize_base(); best = t
+		if t.prize_for(car.car_class) > bp: bp = t.prize_for(car.car_class); best = t
 	if best == null:
 		var any := get_tree().get_nodes_in_group("tracks").any(func(t): return PathManager.connected(entrance_cell(), t.entrance_cell()))
 		set_icon("" if any else "KEINE STRECKE VERBUNDEN", Color(1, 0.8, 0.4))
@@ -119,8 +119,9 @@ func _try_dispatch(dt: float) -> void:
 
 static func transporter(c: CarSetup) -> Node3D:
 	var root := Node3D.new()
-	root.add_child(Art.kmodel("car-kit/truck-flat", 4.4, PI))
-	var k := CustomizableCar.new(); k.setup = c; k.scale = Vector3.ONE * 1.05; k.position = Vector3(0, 0.95, 0.8); root.add_child(k)
+	var big := c.car_class != "kart"
+	root.add_child(Art.kmodel("car-kit/truck-flat", 6.0 if big else 4.4, PI))
+	var k := CustomizableCar.new(); k.setup = c; k.scale = Vector3.ONE * (0.72 if big else 1.05); k.position = Vector3(0, 1.25 if big else 0.95, 1.1 if big else 0.8); root.add_child(k)
 	return root
 
 func at_track() -> void:
@@ -137,6 +138,16 @@ func return_home() -> void:
 	a.add_to_group("selectable_car"); a.set_meta("car", car)
 	a.arrived.connect(func(_a): _set_state("home"))
 	_set_state("to_home")
+
+## Klassen-Umbau (Rallye/GT): Werte/Modell ändern sich sofort, Verschleiß zurückgesetzt.
+func upgrade_class(cls: String) -> bool:
+	var c: Dictionary = CarSetup.CLASSES[cls]
+	if EconomyManager.fame < c.fame or not state in ["home", "service"]: return false
+	if not EconomyManager.pay(c.cost): return false
+	car.car_name = car.car_name.replace("Kart", c.name).replace("Rallye", c.name)
+	car.set_class(cls); _parked.scale = Vector3.ONE * CustomizableCar.view_scale(cls)
+	EconomyManager.notify.emit("%s ist jetzt ein %s-Wagen" % [car.car_name, c.name], "record")
+	return true
 
 func status_text() -> String:
 	return {"home": "In der Werkstatt", "service": "Wartung läuft", "to_track": "Unterwegs zur Strecke", "at_track": "Wartet im Fahrerlager",

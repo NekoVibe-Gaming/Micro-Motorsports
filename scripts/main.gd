@@ -13,9 +13,12 @@ func _ready() -> void:
 	add_child(RoadView.new())
 	world = World.new(); add_child(world)
 	var town := Town.new(); town.rect = Rect2i(2, 2, 15, 12); add_child(town); town.place()
+	var town2 := Town.new(); town2.rect = Rect2i(58, 36, 13, 12); town2.rows = [2, 7]; town2.cols = [1, 6, 11]; add_child(town2); town2.place()
 	world.lake(Rect2i(19, 27, 8, 7))
 	world.hill(Rect2i(42, 2, 12, 9), 3)
 	world.hill(Rect2i(1, 34, 9, 6), 5)
+	world.hill(Rect2i(57, 3, 13, 10), 7)
+	world.lake(Rect2i(44, 32, 6, 5))
 	var save := SaveSystem.pending; SaveSystem.pending = {}
 	if save.is_empty():
 		create_site("workshop", Rect2i(22, 7, 3, 2), Vector2i(1, 2))
@@ -23,7 +26,9 @@ func _ready() -> void:
 		create_site("sprint", Rect2i(34, 21, 18, 10), Vector2i(2, -1))
 	else: _apply_save(save)
 	world.build(sun, we)
-	rig.position = Vector3(4, 0, 4); rig.zoom = 120.0; rig._zoom_target = 120.0
+	var half := Vector2(GridManager.SIZE) * GridManager.CELL * 0.5
+	rig.bounds = Rect2(-half, half * 2.0)
+	rig.position = GridManager.to_world(Vector2i(28, 16)); rig.zoom = 120.0; rig._zoom_target = 120.0
 	tool = BuildTool.new(); tool.camera = rig.get_node("Camera3D"); add_child(tool)
 	tool.place_site.connect(func(k, r, e): create_site(k, r, e))
 	tool.clicked.connect(_on_click)
@@ -37,10 +42,12 @@ func create_site(kind: String, r: Rect2i, ent: Vector2i) -> Site:
 			w.car = PartsDB.stock_setup("Kart #%d" % _kart_no, Art.LIVERY[(_kart_no - 1) * 2 % Art.LIVERY.size()])
 			s = w
 		"depot": s = PartsDepot.new()
-		"sprint", "drift":
-			var t := RaceTrack.new(); t.kind = RaceTrack.Kind.SPRINT if kind == "sprint" else RaceTrack.Kind.DRIFT
-			t.title = "Sprint-Strecke" if kind == "sprint" else "Drift-Pass"
-			t.laps = 3 if kind == "sprint" else 2
+		"sprint", "drift", "rally", "gt":
+			var t := RaceTrack.new()
+			t.kind = {"sprint": RaceTrack.Kind.SPRINT, "drift": RaceTrack.Kind.DRIFT, "rally": RaceTrack.Kind.RALLY, "gt": RaceTrack.Kind.GT}[kind]
+			t.title = {"sprint": "Sprint-Strecke", "drift": "Drift-Pass", "rally": "Rallye-Etappe", "gt": "GT-Ring"}[kind]
+			t.laps = {"sprint": 3, "drift": 2, "rally": 2, "gt": 3}[kind]
+			t.width = 6.4 if kind == "gt" else 5.2
 			t.difficulty = get_tree().get_nodes_in_group("tracks").size() if kind == "sprint" else 1
 			if t.difficulty > 0 and kind == "sprint": t.title = "Sprint-Strecke %d" % (t.difficulty + 1)
 			t.race_started.connect(func(_t): Steam.unlock("FIRST_RACE"))

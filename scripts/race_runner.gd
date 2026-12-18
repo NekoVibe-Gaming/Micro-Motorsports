@@ -27,11 +27,11 @@ static var _smoke_mat: ParticleProcessMaterial
 static var _smoke_mesh: QuadMesh
 
 func _ready() -> void:
-	car = CustomizableCar.new(); car.setup = setup; car.scale = Vector3.ONE * 1.5; add_child(car)
+	car = CustomizableCar.new(); car.setup = setup; car.scale = Vector3.ONE * CustomizableCar.view_scale(setup.car_class); add_child(car)
 	_st = setup.stats()
 	_st.max_speed *= ai_noise; _st.drift_grip *= ai_noise; _st.acceleration *= ai_noise
 	_build_limits()
-	_smoke = _make_smoke(); _smoke.position = Vector3(0, 0.3, 1.2); add_child(_smoke)
+	_smoke = _make_smoke(); _smoke.position = Vector3(0, 0.3, 1.2 if setup.car_class == "kart" else 1.6); add_child(_smoke)
 	add_to_group("selectable_car"); set_meta("car", setup)
 	_place(0.0)
 
@@ -106,5 +106,5 @@ static func _make_smoke() -> GPUParticles3D:
 	return p
 
 func info() -> Dictionary:
-	return {"name": setup.car_name, "kmh": v * 3.6 * 2.0, "lap": clampi(lap, 1, track.laps), "laps": track.laps, "time": lap_t, "best": best,
+	return {"name": setup.car_name, "kmh": v * 3.6 * (2.0 if setup.car_class == "kart" else 1.6), "lap": clampi(lap, 1, track.laps), "laps": track.laps, "time": lap_t, "best": best,
 		"track": track.title, "record": track.record}

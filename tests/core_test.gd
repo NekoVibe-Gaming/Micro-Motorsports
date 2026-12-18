@@ -85,7 +85,24 @@ func _ready() -> void:
 		t += get_process_delta_time() * GameClock.speed
 		if t - dbg > 30.0: dbg = t; print("  dbg ms=", Time.get_ticks_msec(), " fps=", Engine.get_frames_per_second(), " ", ws.state, " stock ", ws.stock, " ord ", ws.ordered, " q ", dp.queue.size(), " trucks ", dp.trucks, " cond ", ws.car.condition())
 	ok(ws.car.condition() >= 0.5, "Depot lieferte, Kart gewartet (Zustand %.2f)" % ws.car.condition())
-	# Straße entfernen → Fahrzeuge planen um/stehen, kein Absturz
+	# Klassen: GT-Umbau, GT-Ring nur für GT, Prämie höher, Rennen läuft mit GT-KI
+	EconomyManager.fame = 250
+	while not ws.state in ["home", "service"]:
+		await get_tree().process_frame
+		t += get_process_delta_time() * GameClock.speed
+	ok(ws.upgrade_class("gt"), "GT-Umbau durchgeführt")
+	ok(ws.car.stats().max_speed > 18.0, "GT-Basiswerte aktiv (%.1f)" % ws.car.stats().max_speed)
+	var gt: RaceTrack = main.create_site("gt", Rect2i(34, 37, 22, 13), Vector2i(2, -1))
+	ok(gt.allows(ws) and not tr.allows(ws), "GT-Ring erlaubt GT, Sprint-Strecke nicht")
+	ok(gt.prize_for("gt") > tr.prize_for("kart") * 3, "GT-Prämie höher (%d)" % gt.prize_for("gt"))
+	connect_cells(tr.entrance_cell(), gt.entrance_cell())
+	var gt_done := [false]
+	gt.race_finished.connect(func(_t, res): gt_done[0] = res.any(func(r): return r.player); print("  GT: ", res.map(func(r): return "%s P%d" % [r.name, r.pos])))
+	var t2 := t
+	while t - t2 < 300.0 and not gt_done[0]:
+		await get_tree().process_frame
+		t += get_process_delta_time() * GameClock.speed
+	ok(gt_done[0], "GT-Wagen fuhr Rennen auf dem GT-Ring")
 	SaveSystem.save_game()
 	ok(FileAccess.file_exists(SaveSystem.PATH), "Spielstand gespeichert")
 	print("FAILS: %d" % fails)

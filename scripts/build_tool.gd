@@ -9,6 +9,8 @@ const SITES := {
 	"depot": {"size": Vector2i(3, 3), "cost": 1500, "fame": 10, "name": "Teile-Depot"},
 	"sprint": {"size": Vector2i(18, 10), "cost": 4500, "fame": 35, "name": "Sprint-Strecke"},
 	"drift": {"size": Vector2i(13, 13), "cost": 8000, "fame": 60, "name": "Drift-Pass"},
+	"rally": {"size": Vector2i(17, 12), "cost": 12000, "fame": 90, "name": "Rallye-Etappe"},
+	"gt": {"size": Vector2i(22, 13), "cost": 25000, "fame": 200, "name": "GT-Ring"},
 }
 @export var camera: Camera3D
 var tool := ""

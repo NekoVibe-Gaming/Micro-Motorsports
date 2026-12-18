@@ -164,7 +164,7 @@ func _process(dt: float) -> void:
 func _tracks_update() -> void:
 	var ts := get_tree().get_nodes_in_group("tracks")
 	while _tracks.get_child_count() < ts.size():
-		var l := Label.new(); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _tracks.add_child(l)
+		var l := Label.new(); l.add_theme_font_size_override("font_size", 14); _tracks.add_child(l)
 	for i in ts.size():
 		var t: RaceTrack = ts[i]
 		var l: Label = _tracks.get_child(i)
@@ -177,8 +177,8 @@ func _tracks_update() -> void:
 		var rec := "–" if t.record == INF else RaceTrack.fmt_time(t.record)
 		var last := ""
 		for r in t.last_results:
-			if r.player: last += "  Letztes: P%d" % r.pos
-		l.text = "%s  ·  %s\nIm Fahrerlager: %d  ·  Zuschauer: %d\nRekord %s%s" % [t.title, st, ours, t.fans.size(), rec, last]
+			if r.player: last += " · P%d" % r.pos
+		l.text = "%s · %s\n%d im Fahrerlager · %d Fans · Rekord %s%s" % [t.title, st, ours, t.fans.size(), rec, last]
 
 func _follow_update() -> void:
 	var f: Node3D = main.rig.follow
