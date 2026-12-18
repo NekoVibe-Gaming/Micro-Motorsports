@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/car_part_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spoiler_small"
+display_name = "Kleiner Heckflügel"
+slot = 2
+max_speed = -0.2
+acceleration = 0
+drift_grip = 1.4
+wear_rate = 0.02
+cost = 600
+unlock_fame = 20
+tier = 1
+model = ""
+tint = Color(0.949, 0.949, 0.949, 1)

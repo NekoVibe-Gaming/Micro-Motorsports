@@ -2,8 +2,7 @@ extends Node
 ## 0.9.1: GodotSteam-Anbindung hinter Feature-Flag. Läuft ohne Plugin und ohne App-ID (dann nur lokale Buchführung).
 ## Aktiv nur, wenn ProjectSettings "steam/enabled" = true, "steam/app_id" > 0 und die GodotSteam-GDExtension (Singleton "Steam") geladen ist.
 ## Hooks: Achievements (Tier, Regionen, erstes Rennen, Saison), Cloud-Save (Upload nach jedem Speichern, Download falls lokal fehlt).
-const ACHIEVEMENTS := ["TIER_2", "TIER_3", "TIER_4", "TIER_5", "FIRST_RACE", "FIRST_SEASON",
-	"REGION_hills", "REGION_coast", "REGION_mountain", "REGION_steppe", "REGION_metro"]
+const ACHIEVEMENTS := ["RANK_1", "RANK_2", "RANK_3", "RANK_4", "FIRST_RACE", "FIRST_WIN", "TRACK_RECORD"]
 const CLOUD_FILE := "save.json"
 var active := false
 var unlocked := {} # auch ohne Steam geführt (Tests, spätere Synchronisation)
@@ -18,8 +17,8 @@ func _ready() -> void:
 		var r = _s.call("steamInitEx", true, app_id) if _s.has_method("steamInitEx") else _s.call("steamInit")
 		active = (r is Dictionary and int(r.get("status", 1)) == 0) or r == true
 		if not active: push_warning("Steam init fehlgeschlagen: %s" % [r])
-	Company.tier_up.connect(func(t): unlock("TIER_%d" % t))
-	Company.race_done.connect(func(ev): if ev.has("pos"): unlock("FIRST_RACE"))
+	EconomyManager.rank_up.connect(func(r): unlock("RANK_%d" % r))
+	EconomyManager.notify.connect(func(_t, k): if k == "record": unlock("TRACK_RECORD"))
 	SaveSystem.saved.connect(cloud_push)
 	cloud_pull()
 

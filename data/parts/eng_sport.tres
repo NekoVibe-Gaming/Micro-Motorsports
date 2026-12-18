@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/car_part_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "eng_sport"
+display_name = "Sport-Motor 9 PS"
+slot = 0
+max_speed = 3.0
+acceleration = 1.6
+drift_grip = 0
+wear_rate = 0.05
+cost = 900
+unlock_fame = 15
+tier = 1
+model = ""
+tint = Color(0.847, 0.525, 0.165, 1)

@@ -5,9 +5,17 @@ extends Node3D
 var zoom := 140.0
 var _zoom_target := 140.0
 var _drag := false
+var follow: Node3D ## Follow-Cam: Ziel (Fahrzeug); Schwenken löst
+signal follow_changed(target: Node3D)
+var bounds := Rect2(-120, -90, 240, 180)
+
+func follow_target(t: Node3D) -> void:
+	follow = t
+	if t: _zoom_target = 34.0
+	follow_changed.emit(t)
 
 func _ready() -> void:
-	cam.fov = 40.0; cam.far = 3000.0
+	cam.fov = 32.0; cam.far = 3000.0
 	var a := CameraAttributesPractical.new()
 	a.dof_blur_far_enabled = true; a.dof_blur_near_enabled = false; a.dof_blur_amount = 0.012
 	cam.attributes = a
@@ -16,7 +24,12 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	v += Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
+	if v.length() > 0.1 and follow: follow_target(null)
+	if follow and not is_instance_valid(follow): follow_target(null)
+	if follow:
+		global_position = global_position.lerp(Vector3(follow.global_position.x, 0, follow.global_position.z), minf(1.0, dt * 4.0))
 	translate(Vector3(v.x, 0, v.y) * pan_speed * dt * zoom / 30.0)
+	position.x = clampf(position.x, bounds.position.x, bounds.end.x); position.z = clampf(position.z, bounds.position.y, bounds.end.y)
 	if Input.is_action_pressed("cam_rot_l"): rotate_y(dt * 1.5)
 	if Input.is_action_pressed("cam_rot_r"): rotate_y(-dt * 1.5)
 	zoom = lerpf(zoom, _zoom_target, minf(1.0, dt * 10.0))
@@ -24,7 +37,7 @@ func _process(dt: float) -> void:
 
 func _apply() -> void:
 	# Nah = flacher Blick, fern = steiler (Diorama-Gefühl)
-	var pitch := lerpf(0.12, 1.15, pow(clampf((zoom - 14.0) / 300.0, 0.0, 1.0), 0.75))
+	var pitch := lerpf(0.5, 1.25, pow(clampf((zoom - 14.0) / 260.0, 0.0, 1.0), 0.75))
 	cam.position = Vector3(0, zoom * pitch * 1.2, zoom * 1.1)
 	cam.look_at(global_position)
 	var d := cam.position.length()
@@ -36,6 +49,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom_target = maxf(14.0, _zoom_target * 0.88)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(520.0, _zoom_target * 1.12)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(240.0, _zoom_target * 1.12)
 	elif e is InputEventMouseMotion and _drag:
 		rotate_y(-e.relative.x * 0.006)

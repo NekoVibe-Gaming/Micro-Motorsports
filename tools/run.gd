@@ -8,4 +8,4 @@ func _initialize() -> void:
 	var s = load(p)
 	if s == null or not s.can_instantiate(): push_error("Skript fehlerhaft: " + p); quit(2); return
 	root.add_child.call_deferred(s.new())
-	if n.ends_with("_test"): create_timer(150.0).timeout.connect(func(): print("TIMEOUT"); quit(3))
+	if n.ends_with("_test"): create_timer(150.0, true, false, true).timeout.connect(func(): print("TIMEOUT"); quit(3))

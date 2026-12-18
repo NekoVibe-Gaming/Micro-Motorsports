@@ -2,7 +2,7 @@ class_name Art
 ## 0.11 Grafik: PBR-Materialien mit Vertexfarben, prozedurale Modelle (Rennwagen je Klasse, Straßenfahrzeuge, Bäume).
 ## Alle Meshes werden gecacht (ein Mesh je Typ/Farbe).
 const PAL := {
-	"grass": Color(0.35, 0.54, 0.24), "grass2": Color(0.26, 0.44, 0.2), "meadow": Color(0.55, 0.62, 0.3),
+	"grass": Color(0.50, 0.66, 0.30), "grass2": Color(0.26, 0.44, 0.2), "meadow": Color(0.55, 0.62, 0.3),
 	"asphalt": Color(0.24, 0.245, 0.26), "walk": Color(0.72, 0.71, 0.68), "curb": Color(0.86, 0.85, 0.82), "line": Color(0.96, 0.96, 0.93),
 	"wall": Color(0.95, 0.92, 0.86), "roof": Color(0.80, 0.33, 0.27), "wood": Color(0.62, 0.45, 0.32),
 	"leaf": Color(0.27, 0.56, 0.27), "leaf2": Color(0.45, 0.68, 0.25), "leaf3": Color(0.20, 0.45, 0.30), "trunk": Color(0.45, 0.32, 0.22),
@@ -301,7 +301,7 @@ static func vehicle_model(kind: String, seed: int) -> Node3D:
 			var t := kmodel("car-kit/truck-flat", 8.5, PI)
 			var rc := kmodel("car-kit/race", 4.2, PI); rc.position = Vector3(0, 1.45, 1.2); t.add_child(rc)
 			return t
-	return kmodel("car-kit/" + CIVIL[seed % CIVIL.size()], 4.5, PI)
+	return kmodel("car-kit/" + CIVIL[seed % CIVIL.size()], 3.2, PI)
 
 static func livery_index(c1: String) -> int:
 	return maxi(0, LIVERY.find(Color.from_string(c1, LIVERY[0])))

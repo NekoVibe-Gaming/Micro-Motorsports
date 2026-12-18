@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/car_part_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "chassis_sport"
+display_name = "Sport-Fahrwerk"
+slot = 3
+max_speed = 0.4
+acceleration = 0.5
+drift_grip = 1.2
+wear_rate = 0.035
+cost = 800
+unlock_fame = 25
+tier = 1
+model = ""
+tint = Color(0.886, 0.69, 0.129, 1)

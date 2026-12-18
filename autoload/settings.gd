@@ -12,8 +12,7 @@ var lang := "" # "" = Systemsprache, sonst "de"/"en"
 var tutorial_done := false
 ## Tastenbelegung (InputMap-Aktionen). Kamera: Schwenk/Drehung, Werkzeuge, Spiel. Doppelte Belegung wird beim Zuweisen getauscht.
 const KEYS_DEFAULT := {"cam_left": KEY_A, "cam_right": KEY_D, "cam_up": KEY_W, "cam_down": KEY_S, "cam_rot_l": KEY_Q, "cam_rot_r": KEY_E,
-	"road": KEY_R, "expressway": KEY_V, "overpass": KEY_U, "bridge": KEY_B, "tunnel": KEY_T, "priority": KEY_P, "roundabout": KEY_K,
-	"light": KEY_G, "layout": KEY_N, "demolish": KEY_X, "info": KEY_I, "heatmap": KEY_H, "license": KEY_L,
+	"road": KEY_R, "demolish": KEY_X, "rotate": KEY_T, "garage": KEY_G,
 	"pause": KEY_SPACE, "speed_1": KEY_1, "speed_2": KEY_2, "speed_3": KEY_3, "quicksave": KEY_F5, "quickload": KEY_F9}
 var keys := KEYS_DEFAULT.duplicate()
 

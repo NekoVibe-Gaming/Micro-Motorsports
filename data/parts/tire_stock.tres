@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/car_part_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tire_stock"
+display_name = "Standard-Reifen"
+slot = 1
+max_speed = 0
+acceleration = 0
+drift_grip = 0
+wear_rate = 0.04
+cost = 0
+unlock_fame = 0
+tier = 0
+model = "car-kit/wheel-default"
+tint = Color(0.125, 0.125, 0.133, 1)

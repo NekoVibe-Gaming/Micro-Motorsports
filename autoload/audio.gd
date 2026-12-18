@@ -13,6 +13,8 @@ var engine := AudioStreamPlayer.new()
 var engine_near := 0
 var _eng_frame := 0
 
+var _build_ms := 0
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in POOL:
@@ -26,9 +28,11 @@ func _ready() -> void:
 		"error": _wav(_tone([[196.0, 0.0], [185.0, 0.08]], 0.22, 0.1, 0.3, true)),
 		"unlock": _wav(_tone([[523.3, 0.0], [659.3, 0.1], [784.0, 0.2], [1046.5, 0.3]], 1.0, 0.35, 0.3)),
 		"cheer": _wav(_cheer())}
-	Company.notify.connect(func(_t, k): play({"cash": "cash", "ok": "deliver", "err": "error", "tier": "unlock"}.get(k, "click")))
-	Roads.changed.connect(func(): play("build"))
-	Company.race_done.connect(func(_r): play("cheer"))
+	EconomyManager.notify.connect(func(_t, k): play({"cash": "cash", "ok": "deliver", "warn": "error", "record": "unlock"}.get(k, "click")))
+	EconomyManager.money_changed.connect(func(_m, d): if d > 0: play("cash"))
+	GridManager.road_changed.connect(func(_c, _a):
+		var now := Time.get_ticks_msec()
+		if now - _build_ms > 90: _build_ms = now; play("build"))
 	_thread.start(_music)
 
 func _process(_dt: float) -> void:
@@ -46,7 +50,7 @@ func _update_engine() -> void:
 		var hit = Plane.PLANE_XZ.intersects_ray(cam.global_position, -cam.global_basis.z)
 		var c: Vector3 = hit if hit != null else cam.global_position
 		var r2 := pow(clampf(cam.global_position.distance_to(c) * 0.6, 15.0, 60.0), 2)
-		for v in Traffic.vehicles:
+		for v in get_tree().get_nodes_in_group("selectable_car"):
 			if is_instance_valid(v) and Vector2(v.position.x - c.x, v.position.z - c.z).length_squared() < r2: engine_near += 1
 	var target := -60.0 if engine_near == 0 else linear_to_db(clampf(0.25 + engine_near / 16.0, 0.25, 1.0) * 0.55)
 	engine.volume_db = lerpf(engine.volume_db, target, 0.3)

@@ -21,8 +21,8 @@ void fragment() {
 	float dz = h(wp.xz + vec2(0.0, 0.6)) - n;
 	NORMAL_MAP = normalize(vec3(0.5 - dx * 6.0, 0.5 - dz * 6.0, 1.0));
 	NORMAL_MAP_DEPTH = 1.0;
-	vec3 deep = vec3(0.015, 0.11, 0.2);
-	vec3 shallow = vec3(0.07, 0.38, 0.4);
+	vec3 deep = vec3(0.07, 0.36, 0.5);
+	vec3 shallow = vec3(0.32, 0.7, 0.7);
 	vec3 c = mix(deep, shallow, smoothstep(0.5, 0.99, lk));
 	float foam = smoothstep(0.9, 0.985, lk + (n - 0.5) * 0.06);
 	foam *= 0.55 + 0.45 * sin(lk * 140.0 - TIME * 1.6 + n * 6.0);
