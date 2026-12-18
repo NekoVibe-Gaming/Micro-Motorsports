@@ -66,16 +66,21 @@ func _ready() -> void:
 	var gp := _panel_at(root, Control.PRESET_TOP_LEFT, Vector2(16, 84))
 	_goal = Label.new(); _goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _goal.custom_minimum_size.x = 280; gp.add_child(_goal)
 	# Bauleiste unten
+	# Baumenü im Anno-Stil: Kategorie-Reiter unten, Karten der Kategorie darüber
 	var bp := _panel_at(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -16))
-	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 8); bp.add_child(bh)
-	_tool_btn(bh, "road", "Straße", "R · $%d/Feld" % GridManager.ROAD_COST)
-	_tool_btn(bh, "remove", "Abriss", "X · +50 %")
-	bh.add_child(VSeparator.new())
-	for k in BuildTool.SITES: _tool_btn(bh, "site:" + k, BuildTool.SITES[k].name, "$%d" % BuildTool.SITES[k].cost)
-	bh.add_child(VSeparator.new())
-	var g := Button.new(); g.text = "Werkstatt\n[G] Tuning"; g.custom_minimum_size = Vector2(110, 56)
-	g.pressed.connect(func(): var w := get_tree().get_nodes_in_group("workshops"); if not w.is_empty(): open_workshop(w[0]))
-	bh.add_child(g)
+	var bv := VBoxContainer.new(); bv.add_theme_constant_override("separation", 8); bp.add_child(bv)
+	_cards = HBoxContainer.new(); _cards.add_theme_constant_override("separation", 8); _cards.alignment = BoxContainer.ALIGNMENT_CENTER; bv.add_child(_cards)
+	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 6); tabs.alignment = BoxContainer.ALIGNMENT_CENTER; bv.add_child(tabs)
+	for c in CATS:
+		var id: String = c[0]
+		var tb := Button.new(); tb.text = c[1]; tb.custom_minimum_size = Vector2(140, 36); tb.toggle_mode = true
+		var st := StyleBoxFlat.new(); st.bg_color = Color(0.96, 0.95, 0.93); st.set_corner_radius_all(8); st.set_content_margin_all(6)
+		st.border_color = c[2]; st.border_width_bottom = 4
+		var sp := st.duplicate(); sp.bg_color = c[2].lightened(0.55)
+		tb.add_theme_stylebox_override("normal", st); tb.add_theme_stylebox_override("pressed", sp); tb.add_theme_stylebox_override("hover", sp)
+		tb.pressed.connect(func(): _show_cat(id))
+		tabs.add_child(tb); _tabs[id] = tb
+	_show_cat("roads")
 	# Meldungen oben Mitte
 	_feed = VBoxContainer.new(); _feed.set_anchors_preset(Control.PRESET_CENTER_TOP); _feed.position = Vector2(-200, 18); _feed.custom_minimum_size.x = 400
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_feed)
@@ -107,8 +112,43 @@ func _panel_at(root: Control, preset: int, off: Vector2) -> PanelContainer:
 	p.set_meta("off", off); p.set_meta("preset", preset)
 	return p
 
-func _tool_btn(parent: Node, id: String, title: String, sub: String) -> void:
-	var b := Button.new(); b.text = title + "\n" + sub; b.custom_minimum_size = Vector2(118, 56); b.toggle_mode = true
+const CATS := [["roads", "Straßen", Color(0.45, 0.47, 0.52)], ["logistics", "Logistik", Color(0.25, 0.5, 0.85)],
+	["shops", "Werkstätten", Color(0.86, 0.3, 0.24)], ["sport", "Motorsport", Color(0.95, 0.6, 0.15)]]
+var _cards: HBoxContainer
+var _tabs := {}
+var _cat := "roads"
+
+func _show_cat(id: String) -> void:
+	_cat = id
+	for t in _tabs: _tabs[t].set_pressed_no_signal(t == id)
+	for c in _cards.get_children(): c.queue_free()
+	_tools.clear()
+	var col: Color = CATS.filter(func(c): return c[0] == id)[0][2]
+	match id:
+		"roads":
+			_tool_btn(_cards, "road", "Straße", "R · $%d/Feld" % GridManager.ROAD_COST, "Straßen ziehen (links), löschen (rechts). Verbindet Gebäude, Strecken und Städte.", col)
+			_tool_btn(_cards, "remove", "Abriss", "X · +50 %", "Straßenfelder entfernen, 50 % Erstattung.", col)
+		"logistics":
+			_tool_btn(_cards, "site:depot", "", "", BuildTool.SITES.depot.desc, col)
+		"shops":
+			_tool_btn(_cards, "site:workshop", "", "", BuildTool.SITES.workshop.desc, col)
+			var g := Button.new(); g.text = "Tuning\n[G]"; g.custom_minimum_size = Vector2(130, 64); g.tooltip_text = "Werkstatt-Menü: Teile, Klassen-Umbau, Zustand."
+			g.add_theme_stylebox_override("normal", _card_style(col))
+			g.pressed.connect(func(): var w := get_tree().get_nodes_in_group("workshops"); if not w.is_empty(): open_workshop(w[0]))
+			_cards.add_child(g)
+		"sport":
+			for k in ["sprint", "drift", "rally", "gt"]: _tool_btn(_cards, "site:" + k, "", "", BuildTool.SITES[k].desc, col)
+	_refresh_tools()
+
+func _card_style(col: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.97, 0.96, 0.94); st.set_corner_radius_all(10); st.set_content_margin_all(8)
+	st.border_color = col; st.border_width_top = 5
+	return st
+
+func _tool_btn(parent: Node, id: String, title: String, sub: String, desc := "", col := Color.GRAY) -> void:
+	var b := Button.new(); b.text = title + "\n" + sub; b.custom_minimum_size = Vector2(130, 64); b.toggle_mode = true; b.tooltip_text = desc
+	b.add_theme_stylebox_override("normal", _card_style(col))
+	var sp := _card_style(col); sp.bg_color = col.lightened(0.6); b.add_theme_stylebox_override("pressed", sp); b.add_theme_stylebox_override("hover", sp)
 	b.pressed.connect(func():
 		if id.begins_with("site:"):
 			var k := id.substr(5)
@@ -186,7 +226,7 @@ func _follow_update() -> void:
 	if not _follow.visible: return
 	if f.has_method("info"):
 		var i: Dictionary = f.info()
-		_follow_l.text = "Kamera: %s · %s\n%d km/h   Runde %d/%d\nZeit %s   Beste %s\nRekord %s\n[Esc] Kamera lösen" % [i.name, i.track, i.kmh, i.lap, i.laps,
+		_follow_l.text = "Kamera: %s · %s\nP%d/%d   %d km/h   Runde %d/%d\nZeit %s   Beste %s\nRekord %s\n[Esc] Kamera lösen" % [i.name, i.track, i.pos, i.of, i.kmh, i.lap, i.laps,
 			RaceTrack.fmt_time(i.time), "–" if i.best == INF else RaceTrack.fmt_time(i.best), "–" if i.record == INF else RaceTrack.fmt_time(i.record)]
 	else:
 		var c: CarSetup = f.get_meta("car", null)

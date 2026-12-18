@@ -5,12 +5,12 @@ signal tool_changed(tool: String)
 signal clicked(world_pos: Vector3, cell: Vector2i)
 signal place_site(kind: String, rect: Rect2i, entrance: Vector2i)
 const SITES := {
-	"workshop": {"size": Vector2i(3, 2), "cost": 2500, "fame": 20, "name": "Werkstatt"},
-	"depot": {"size": Vector2i(3, 3), "cost": 1500, "fame": 10, "name": "Teile-Depot"},
-	"sprint": {"size": Vector2i(18, 10), "cost": 4500, "fame": 35, "name": "Sprint-Strecke"},
-	"drift": {"size": Vector2i(13, 13), "cost": 8000, "fame": 60, "name": "Drift-Pass"},
-	"rally": {"size": Vector2i(17, 12), "cost": 12000, "fame": 90, "name": "Rallye-Etappe"},
-	"gt": {"size": Vector2i(22, 13), "cost": 25000, "fame": 200, "name": "GT-Ring"},
+	"workshop": {"size": Vector2i(3, 2), "cost": 2500, "fame": 20, "name": "Werkstatt", "desc": "Eigene Werkstatt mit neuem Kart. Braucht Ersatzteile vom Depot."},
+	"depot": {"size": Vector2i(3, 3), "cost": 1500, "fame": 10, "name": "Teile-Depot", "desc": "Liefert Ersatzteil-Kisten per Lkw an verbundene Werkstätten."},
+	"sprint": {"size": Vector2i(18, 10), "cost": 4500, "fame": 35, "name": "Sprint-Strecke", "desc": "Weitere Sprint-Strecke für Kart und Rallye."},
+	"drift": {"size": Vector2i(13, 13), "cost": 8000, "fame": 60, "name": "Drift-Pass", "desc": "Kurvige Drift-Strecke, alle Klassen, höhere Prämien."},
+	"rally": {"size": Vector2i(17, 12), "cost": 12000, "fame": 90, "name": "Rallye-Etappe", "desc": "Schotter-Etappe für Rallye und GT."},
+	"gt": {"size": Vector2i(22, 13), "cost": 25000, "fame": 200, "name": "GT-Ring", "desc": "Großer GT-Ring, nur GT-Wagen, höchste Prämien."},
 }
 @export var camera: Camera3D
 var tool := ""

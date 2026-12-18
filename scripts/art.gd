@@ -301,7 +301,7 @@ static func vehicle_model(kind: String, seed: int) -> Node3D:
 			var t := kmodel("car-kit/truck-flat", 8.5, PI)
 			var rc := kmodel("car-kit/race", 4.2, PI); rc.position = Vector3(0, 1.45, 1.2); t.add_child(rc)
 			return t
-	return kmodel("car-kit/" + CIVIL[seed % CIVIL.size()], 3.2, PI)
+	return kmodel("car-kit/" + CIVIL[seed % CIVIL.size()], 2.7, PI)
 
 static func livery_index(c1: String) -> int:
 	return maxi(0, LIVERY.find(Color.from_string(c1, LIVERY[0])))

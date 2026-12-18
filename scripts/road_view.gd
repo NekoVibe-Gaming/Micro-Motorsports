@@ -1,7 +1,7 @@
 class_name RoadView
 extends Node3D
 ## Straßen-Mesh aus dem Raster: Gehweg + Asphalt, Bögen bei Kurven, Mittelstriche. Neubau gebündelt pro Frame.
-const W := 2.9 ## Asphaltbreite
+const W := 3.5 ## Asphaltbreite
 const WALK := 3.9
 var _mi: MeshInstance3D
 var _dirty := true

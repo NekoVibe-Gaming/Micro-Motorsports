@@ -61,6 +61,7 @@ func _process(dt: float) -> void:
 			_sent[tr.get_instance_id()] = tr.race_no
 			var origin := _exit_toward(tr.entrance_cell())
 			if origin == Vector2i(-1, -1): continue
+			if RoadAgent.count() > RoadAgent.MAX_AGENTS: continue
 			for i in tr.fan_demand(): _queue.append({"track": tr, "from": road_cells[randi() % road_cells.size()]})
 
 func _exit_toward(c: Vector2i) -> Vector2i:
@@ -74,7 +75,7 @@ func _send_fan(tr: Node3D, from: Vector2i) -> void:
 	if a: a.arrived.connect(func(ag): tr.fan_arrived(ag.payload.home))
 
 func _ambient() -> void:
-	if _amb >= 5 or road_cells.size() < 2: return
+	if _amb >= 4 or road_cells.size() < 2 or RoadAgent.count() > RoadAgent.MAX_AGENTS * 0.6: return
 	var a := RoadAgent.spawn(get_parent(), road_cells.pick_random(), road_cells.pick_random(), Art.vehicle_model("car", randi()), {}, 8.0)
 	if a:
 		_amb += 1; a.arrived.connect(func(_a): _amb -= 1)

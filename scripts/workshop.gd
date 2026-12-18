@@ -120,8 +120,8 @@ func _try_dispatch(dt: float) -> void:
 static func transporter(c: CarSetup) -> Node3D:
 	var root := Node3D.new()
 	var big := c.car_class != "kart"
-	root.add_child(Art.kmodel("car-kit/truck-flat", 6.0 if big else 4.4, PI))
-	var k := CustomizableCar.new(); k.setup = c; k.scale = Vector3.ONE * (0.72 if big else 1.05); k.position = Vector3(0, 1.25 if big else 0.95, 1.1 if big else 0.8); root.add_child(k)
+	root.add_child(Art.kmodel("car-kit/truck-flat", 3.2 if big else 3.0, PI))
+	var k := CustomizableCar.new(); k.setup = c; k.scale = Vector3.ONE * (0.40 if big else 0.71); k.position = Vector3(0, 0.69 if big else 0.65, 0.57 if big else 0.55); root.add_child(k)
 	return root
 
 func at_track() -> void:

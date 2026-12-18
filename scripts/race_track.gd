@@ -26,6 +26,8 @@ var width := 5.2
 @export var difficulty := 0
 var pts := PackedVector3Array()
 var curv := PackedFloat32Array()
+var line := PackedFloat32Array()
+var tans := PackedVector3Array()
 var length := 0.0
 var ds := 1.0
 var race_no := 0
@@ -60,8 +62,11 @@ func fame_for(cls: String) -> Array:
 	var m: float = [1.0, 1.6, 1.4, 2.0][kind] * (1.0 + CarSetup.ORDER.find(cls) * 0.5)
 	return [6, 4, 2, 1].map(func(f): return int(round(f * m)))
 
+func ticket_price() -> int:
+	return 18 + EconomyManager.fame / 20
+
 func fan_demand() -> int:
-	return clampi(4 + EconomyManager.fame / 12, 4, 14)
+	return clampi(2 + EconomyManager.fame / 40, 2, 6) ## je Stadt; mehr Ruhm → mehr Fans (Ticketpreis steigt stattdessen weiter)
 
 func allows(ws: Node3D) -> bool:
 	return ws.car.car_class in classes()
@@ -103,11 +108,44 @@ func _make_layout() -> void:
 	ds = length / cnt
 	pts.resize(cnt); curv.resize(cnt)
 	for i in cnt: pts[i] = c.sample_baked(i * ds)
+	_calc_curv()
+	# Mindestradius erzwingen (sonst Spitzkehren mit sich überschneidenden Rändern): enge Stellen glätten, neu abtasten
+	var kmax := 1.0 / (width * 0.5 + 4.0)
+	for it in 60:
+		var worst := 0.0
+		for k in curv: worst = maxf(worst, absf(k))
+		if worst <= kmax: break
+		var np := pts.duplicate()
+		for i in cnt:
+			var hot := false
+			for j in range(-6, 7):
+				if absf(curv[(i + j + cnt) % cnt]) > kmax: hot = true; break
+			if hot: np[i] = pts[i] * 0.4 + (pts[(i - 1 + cnt) % cnt] + pts[(i + 1) % cnt]) * 0.3
+		var c2 := Curve3D.new(); c2.bake_interval = 0.5
+		for i in cnt + 1: c2.add_point(np[i % cnt])
+		length = c2.get_baked_length(); cnt = int(length / 1.0); ds = length / cnt
+		pts.resize(cnt); curv.resize(cnt)
+		for i in cnt: pts[i] = c2.sample_baked(i * ds)
+		_calc_curv()
+	raw.clear()
+	# Ideallinie (−1 links … +1 rechts): innen am Scheitel, außen davor/danach (geglättete Krümmung)
+	line.resize(cnt)
+	for i in cnt:
+		var a := 0.0
+		for j in range(-7, 8): a += curv[(i + j + cnt) % cnt]
+		line[i] = clampf(-a / 15.0 * 14.0, -1.0, 1.0)
+	for pass_ in 3:
+		var tmp := line.duplicate()
+		for i in cnt: line[i] = (tmp[(i - 4 + cnt) % cnt] + tmp[i] * 2.0 + tmp[(i + 4) % cnt]) * 0.25
+
+func _calc_curv() -> void:
+	var cnt := pts.size()
+	tans.resize(cnt)
+	for i in cnt: tans[i] = (pts[(i + 1) % cnt] - pts[(i - 1 + cnt) % cnt]).normalized()
 	for i in cnt:
 		var a := pts[(i - 2 + cnt) % cnt]; var m := pts[i]; var b := pts[(i + 2) % cnt]
 		var d1 := (m - a).normalized(); var d2 := (b - m).normalized()
 		curv[i] = d1.signed_angle_to(d2, Vector3.UP) / (ds * 2.0)
-	raw.clear()
 
 func _render() -> void:
 	var k := Kit.new()
@@ -197,7 +235,8 @@ func sample(s: float) -> Array:
 	var f := fposmod(s, length) / ds
 	var i := int(f) % n; var j := (i + 1) % n
 	var p := pts[i].lerp(pts[j], f - int(f))
-	return [p, (pts[j] - pts[i]).normalized(), curv[i]]
+	var d := tans[i].lerp(tans[j], f - int(f)).normalized() # stetige Richtung (kein Knick zwischen Stützpunkten)
+	return [p, d, lerpf(curv[i], curv[j], f - int(f)), lerpf(line[i], line[j], f - int(f))]
 
 func add_skid(xf: Transform3D) -> void:
 	_skids.multimesh.set_instance_transform(_skid_i, xf)
@@ -217,9 +256,38 @@ func _refresh_pit() -> void:
 		var k := CustomizableCar.new(); k.setup = waiting[i].car; k.scale = Vector3.ONE * CustomizableCar.view_scale(k.setup.car_class)
 		k.position = base + side * (i * 3.0 - 2.0); k.rotation.y = f; _pit.add_child(k)
 
+func _enter_tree() -> void:
+	process_priority = 5 # nach den Fahrern: Seitenkontakt-Auflösung sieht die Positionen dieses Frames
+
+## Sicherheitsnetz: berühren sich zwei Autos seitlich, werden sie sanft auseinandergeschoben (kein Durchdringen).
+func _separate() -> void:
+	var rs := runners.filter(func(r): return is_instance_valid(r) and not r._leaving and r.go)
+	for i in rs.size():
+		for j in range(i + 1, rs.size()):
+			var a: RaceRunner = rs[i]; var b: RaceRunner = rs[j]
+			var g := a.gap_to(b); if g > length * 0.5: g -= length
+			if absf(g) >= (a.length + b.length) * 0.5: continue
+			var need := (a.width + b.width) * 0.5 + 0.04
+			var d := b.lat - a.lat
+			if absf(d) >= need: continue
+			var sg := signf(d) if absf(d) > 0.001 else 1.0
+			var push := (need - absf(d)) * 0.5
+			var na := clampf(a.lat - sg * push, -a.max_lat(), a.max_lat())
+			var nb := clampf(b.lat + sg * push, -b.max_lat(), b.max_lat())
+			var rest := need - absf(nb - na)
+			if rest > 0.0: # eine Seite am Rand → die andere schiebt weiter
+				if absf(na) >= a.max_lat() - 0.001: nb = clampf(nb + sg * rest, -b.max_lat(), b.max_lat())
+				else: na = clampf(na - sg * rest, -a.max_lat(), a.max_lat())
+			a.lat = na; b.lat = nb
+			if absf(nb - na) < need - 0.05: # kein Platz nebeneinander → der Hintere bleibt dahinter
+				var back: RaceRunner = a if g > 0.0 else b; var front: RaceRunner = b if g > 0.0 else a
+				back.s -= (a.length + b.length) * 0.5 - absf(g); back.v = minf(back.v, front.v)
+			a._place(0.0); b._place(0.0)
+
 func _process(dt: float) -> void:
 	dt *= GameClock.speed
 	if dt == 0.0: return
+	if state == "racing" or state == "cooldown": _separate()
 	match state:
 		"waiting":
 			_t -= dt
@@ -308,11 +376,11 @@ func _finish() -> void:
 			r.setup.add_wear(laps)
 			WorldFx.popup(get_parent(), global_position + pts[0] + Vector3(0, 5 + i, 0), "P%d  +$%d" % [i + 1, money], Color(1, 0.85, 0.25))
 			r.ws.return_home()
-		r.queue_free()
+		r.leave()
 	if not fans.is_empty():
-		var tickets := fans.size() * 12
+		var tickets := fans.size() * ticket_price()
 		EconomyManager.earn(tickets)
-		WorldFx.popup(get_parent(), global_position + Vector3(0, 10, 0), "Tickets %d × $12" % fans.size(), Color(0.5, 0.85, 1.0))
+		WorldFx.popup(get_parent(), global_position + Vector3(0, 10, 0), "Tickets %d × $%d" % [fans.size(), ticket_price()], Color(0.5, 0.85, 1.0))
 		_send_fans_home()
 	runners.clear()
 	last_results = res
@@ -324,7 +392,7 @@ func _send_fans_home() -> void:
 	var list := fans.duplicate(); fans.clear()
 	var tw := create_tween()
 	for h in list:
-		tw.tween_interval(0.5)
+		tw.tween_interval(1.4)
 		tw.tween_callback(func(): RoadAgent.spawn(get_parent(), entrance_cell(), h, Art.vehicle_model("car", randi()), {}, 10.0))
 
 static func fmt_time(t: float) -> String:

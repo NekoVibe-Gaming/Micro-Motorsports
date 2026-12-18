@@ -26,14 +26,44 @@ static func connect_cells(a: Vector2i, b: Vector2i) -> int:
 			var m := 0
 			for c in l: if GridManager.place_road(c): m += 1
 			return m
-	var g := AStarGrid2D.new(); g.region = Rect2i(Vector2i.ZERO, GridManager.SIZE); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER; g.update()
-	for c in GridManager.blocked: g.set_point_solid(c, true)
-	for c in GridManager.roads: g.set_point_weight_scale(c, 0.3)
-	var p := g.get_id_path(a, b)
+	var p := _route(a, b)
 	var n := 0
 	for c in p:
 		if GridManager.place_road(c): n += 1
 	return n
+
+## Wegsuche wie ein Spieler bauen würde: wenige Abbiegungen (keine Treppen), vorhandene Straßen bevorzugt.
+static func _route(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var dist := {}; var prev := {}
+	var open: Array = [[0.0, a, -1]]
+	dist[Vector3i(a.x, a.y, 4)] = 0.0
+	var end := Vector3i(-1, -1, -1)
+	while not open.is_empty():
+		var bi := 0
+		for i in open.size(): if open[i][0] < open[bi][0]: bi = i
+		var cur: Array = open[bi]; open.remove_at(bi)
+		var c: Vector2i = cur[1]; var d: int = cur[2]
+		var ck := Vector3i(c.x, c.y, d if d >= 0 else 4)
+		if cur[0] > dist.get(ck, INF): continue
+		if c == b: end = ck; break
+		for nd in 4:
+			var nc: Vector2i = c + GridManager.DIRS[nd]
+			if not Rect2i(Vector2i.ZERO, GridManager.SIZE).has_point(nc) or GridManager.blocked.has(nc): continue
+			if d >= 0 and nd == (d + 2) % 4: continue
+			var cost: float = cur[0] + (0.3 if GridManager.is_road(nc) else 1.0) + (6.0 if d >= 0 and nd != d else 0.0)
+			if not GridManager.is_road(nc) and nc != b:
+				for q in GridManager.DIRS: if nc + q != c and GridManager.is_road(nc + q): cost += 1.5 # nicht dicht neben fremden Straßen
+			var nk := Vector3i(nc.x, nc.y, nd)
+			if cost < dist.get(nk, INF):
+				dist[nk] = cost; prev[nk] = ck; open.append([cost, nc, nd])
+	var out: Array[Vector2i] = []
+	if end.z < 0: return out
+	var k := end
+	while true:
+		out.push_front(Vector2i(k.x, k.y))
+		if not prev.has(k): break
+		k = prev[k]
+	return out
 
 func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()

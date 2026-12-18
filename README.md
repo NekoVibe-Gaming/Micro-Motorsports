@@ -33,9 +33,13 @@ Transport (Kart → Pickup + Anhänger, Rennwagen → Renntransporter), Fans 3 j
 - **Grafik**: Kenney-Kits (CC0, assets/kenney: Car, Racing, City Suburban/Industrial/Roads, Nature) + prozedurale Garagen/Strecken.
 - Tests: `godot --headless -s tools/run.gd -- core_test`. Screenshots: `xvfb-run godot -s tools/run.gd -- shot_world /tmp/w`.
 
-## 0.13–0.14 Neubau Konzept v2 (Raster + Tuning-Kern)
+## 0.13–0.15 Neubau Konzept v2 (Raster + Tuning-Kern)
+- 0.15: **Verkehr ohne Fehlbewegung** – Kreuzungen und Kurven je Fahrbeziehung reserviert (nicht kollidierende Richtungen fahren gleichzeitig), Vorrang für den am längsten Wartenden, Vorausschau-Bremsen über mehrere Zellen, „Kreuzung erst räumen“ (Heck muss in der Ausfahrt Platz haben), Abbiege-Schwenkbereich wird geprüft, Kurven als echte Bögen mit Vorder-/Hinterachse, Abstand entlang der Spur, Einfahren nur bei freiem Platz. Notlösung (halbtransparent) nur noch bei echtem Warte-Zyklus.
+  **Renn-KI**: Ideallinie, Bremspunkte, Windschatten-Folgen, Überholen auf der freien Seite, Fahrfehler, kein Seitenkontakt (Sicherheitsnetz in `race_track.gd`).
+  Anno-Baumenü mit Kategorien (Straßen/Logistik/Werkstätten/Motorsport). Fan-Menge pro Rennen begrenzt, Ticketpreis steigt mit Ruhm.
+  Prüfwerkzeug: `godot --headless --fixed-fps 60 -s tools/run.gd -- move_audit <sek> <tempo>` (Sprünge, Drehsprünge, Seitwärts/Rückwärts, Überlappung mit echten Modellmaßen, Hänger, Rennkontakt).
 - 0.14: Klassen Kart → Rallye (Ruhm 90) → GT (Ruhm 200) per Umbau in der Werkstatt; Strecken Rallye-Etappe (Schotter) und GT-Ring; Welt 72×50 mit 2. Stadt.
-- **Raster/Routing**: `autoload/grid_manager.gd` (Vector2i-Raster, Straßen/Flächen/Deko), `autoload/path_manager.gd` (AStarGrid2D, Stau-Gewichte, Reservierung je Zelle/Richtung, Kreuzung exklusiv).
+- **Raster/Routing**: `autoload/grid_manager.gd` (Vector2i-Raster, Straßen/Flächen/Deko), `autoload/path_manager.gd` (AStarGrid2D, Stau-Gewichte, Reservierung je Zelle/Richtung bzw. je Fahrbeziehung in Kreuzungen/Kurven).
 - **Tuning**: `scripts/data/car_part_data.gd` (Resource, 12 Teile in `data/parts/*.tres`), `car_setup.gd` (Teile + Verschleiß), `scripts/customizable_car.gd` (Marker3D-Mounts, Teile-Meshes live).
 - **Gebäude**: `workshop.gd` (Kart, Kisten, Wartung, Teamtransporter), `parts_depot.gd` (Lkw-Lieferung), `race_track.gd` (Layout, Kalender, Rennen, Rekorde, Tickets), `town.gd` (Zuschauer, Stadtverkehr).
 - **Rennen**: `race_runner.gd` (Kurvenlimit aus Grip, Drift-Eindrehen, Rauch, Reifenspuren, Rundenzeiten). Follow-Cam per Klick (`camera_rig.gd`).

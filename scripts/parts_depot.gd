@@ -34,7 +34,7 @@ func _process(dt: float) -> void:
 	if queue.is_empty() or trucks <= 0: return
 	var o: Dictionary = queue[0]
 	if not is_instance_valid(o.ws): queue.pop_front(); return
-	var a := RoadAgent.spawn(get_parent(), entrance_cell(), o.ws.entrance_cell(), Art.kmodel("car-kit/delivery", 3.8, PI), o, 9.0)
+	var a := RoadAgent.spawn(get_parent(), entrance_cell(), o.ws.entrance_cell(), Art.kmodel("car-kit/delivery", 2.9, PI), o, 9.0)
 	if a == null: return
 	queue.pop_front(); trucks -= 1
 	a.arrived.connect(_delivered)
@@ -46,6 +46,6 @@ func _delivered(a: RoadAgent) -> void:
 	if is_instance_valid(ws):
 		if EconomyManager.pay(n * CRATE_COST): ws.receive(n)
 		else: ws.ordered = maxi(0, ws.ordered - n)
-	var back := RoadAgent.spawn(get_parent(), src, entrance_cell(), Art.kmodel("car-kit/delivery", 3.8, PI), {}, 9.0)
+	var back := RoadAgent.spawn(get_parent(), src, entrance_cell(), Art.kmodel("car-kit/delivery", 2.9, PI), {}, 9.0)
 	if back == null: trucks += 1; return
 	back.arrived.connect(func(_b): trucks += 1)
