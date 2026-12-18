@@ -202,6 +202,7 @@ func check(sa: Dictionary, sb: Dictionary, c1: Vector3, c2: Vector3) -> Dictiona
 	for i in pts.size():
 		var p := pts[i]
 		if p.distance_to(a) < 4.0 or p.distance_to(b) < 4.0: continue
+		if Vector2(p.x, p.z).length() > 1040.0: res.why = "Außerhalb der Karte"; return res
 		var hit := blocker_at(p, HALF_W)
 		if hit != "": res.why = "Gebäude im Weg"; return res
 	# Schnitte mit bestehenden Straßen

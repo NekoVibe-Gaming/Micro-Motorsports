@@ -24,7 +24,7 @@ func _process(dt: float) -> void:
 
 func _apply() -> void:
 	# Nah = flacher Blick, fern = steiler (Diorama-Gefühl)
-	var pitch := lerpf(0.5, 1.15, clampf((zoom - 14.0) / 300.0, 0.0, 1.0))
+	var pitch := lerpf(0.12, 1.15, pow(clampf((zoom - 14.0) / 300.0, 0.0, 1.0), 0.75))
 	cam.position = Vector3(0, zoom * pitch * 1.2, zoom * 1.1)
 	cam.look_at(global_position)
 	var d := cam.position.length()

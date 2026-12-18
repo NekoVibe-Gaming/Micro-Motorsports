@@ -9,6 +9,8 @@ var _mi := MeshInstance3D.new()
 var _heat := MeshInstance3D.new()
 var heat_on := false
 var _dirty := true
+var _lamps := MultiMeshInstance3D.new()
+var _lights := MultiMeshInstance3D.new()
 var _ht := 0.0
 
 func _ready() -> void:
@@ -17,6 +19,7 @@ func _ready() -> void:
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_heat.material_override = hm; add_child(_heat)
 	Roads.changed.connect(func(): _dirty = true)
+	add_child(_lamps); add_child(_lights)
 
 func _process(dt: float) -> void:
 	if _dirty: _dirty = false; rebuild()
@@ -55,6 +58,51 @@ func rebuild() -> void:
 		else:
 			_junction(k, n, hw, ww, A, W, C, L)
 	_mi.mesh = k.commit()
+	_furniture()
+
+## Straßenlaternen alle ~34 m (abwechselnd links/rechts), Ampeln an Kreuzungen ab 3 Armen.
+func _furniture() -> void:
+	var R := Roads
+	var lamps: Array = []
+	var lights: Array = []
+	var off := R.HALF_W + R.WALK * 0.55
+	for e in R.edges:
+		var d: Dictionary = R.edges[e]
+		var pts := R.trim(d.pts, R.trim_at(d.a) + 4.0, R.trim_at(d.b) + 4.0)
+		var acc := 10.0
+		var side := 1.0 if (e as int) % 2 == 0 else -1.0
+		for i in pts.size() - 1:
+			var dd := pts[i + 1] - pts[i]; dd.y = 0
+			var ln := dd.length()
+			if ln < 0.01: continue
+			acc += ln
+			if acc >= 34.0:
+				acc = 0.0
+				var r := dd.normalized().cross(Vector3.UP)
+				var p := pts[i] + r * side * off
+				lamps.append(Transform3D(Basis.looking_at(-r * side).scaled(Vector3.ONE * 11.0), Vector3(p.x, Y_WALK, p.z)))
+				side = -side
+	for n in R.nodes:
+		if R.degree(n) < 3 or R.nodes[n].anchor != "": continue
+		var tr := R.trim_at(n)
+		for e in R.nodes[n].e:
+			var d: Dictionary = R.edges[e]
+			var pts: PackedVector3Array = d.pts.duplicate()
+			if d.b == n: pts.reverse()
+			var tp := R.trim(pts, tr, 0.0)
+			if tp.size() < 2: continue
+			var T := tp[1] - tp[0]; T.y = 0; T = T.normalized()
+			var rr := T.cross(Vector3.UP)
+			var p := tp[0] + T * 1.0 - rr * off
+			lights.append(Transform3D(Basis.looking_at(-T).scaled(Vector3.ONE * 9.5), Vector3(p.x, Y_WALK, p.z)))
+	_fill(_lamps, "city-kit-roads/light-curved", lamps)
+	_fill(_lights, "city-kit-roads/traffic-light", lights)
+
+func _fill(mi: MultiMeshInstance3D, path: String, xf: Array) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.kmerged(path)
+	mm.instance_count = xf.size()
+	for i in xf.size(): mm.set_instance_transform(i, xf[i])
+	mi.multimesh = mm
 
 func _curbs(k: Kit, pts: PackedVector3Array, hw: float, ww: float, C: Color) -> void:
 	for i in pts.size() - 1:

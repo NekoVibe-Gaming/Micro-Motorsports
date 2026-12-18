@@ -2,7 +2,7 @@ class_name Art
 ## 0.11 Grafik: PBR-Materialien mit Vertexfarben, prozedurale Modelle (Rennwagen je Klasse, Straßenfahrzeuge, Bäume).
 ## Alle Meshes werden gecacht (ein Mesh je Typ/Farbe).
 const PAL := {
-	"grass": Color(0.45, 0.68, 0.32), "grass2": Color(0.38, 0.60, 0.28), "meadow": Color(0.62, 0.74, 0.36),
+	"grass": Color(0.35, 0.54, 0.24), "grass2": Color(0.26, 0.44, 0.2), "meadow": Color(0.55, 0.62, 0.3),
 	"asphalt": Color(0.24, 0.245, 0.26), "walk": Color(0.72, 0.71, 0.68), "curb": Color(0.86, 0.85, 0.82), "line": Color(0.96, 0.96, 0.93),
 	"wall": Color(0.95, 0.92, 0.86), "roof": Color(0.80, 0.33, 0.27), "wood": Color(0.62, 0.45, 0.32),
 	"leaf": Color(0.27, 0.56, 0.27), "leaf2": Color(0.45, 0.68, 0.25), "leaf3": Color(0.20, 0.45, 0.30), "trunk": Color(0.45, 0.32, 0.22),
@@ -305,3 +305,54 @@ static func vehicle_model(kind: String, seed: int) -> Node3D:
 
 static func livery_index(c1: String) -> int:
 	return maxi(0, LIVERY.find(Color.from_string(c1, LIVERY[0])))
+
+## Alle Meshes eines Kenney-Modells zu einem ArrayMesh (Kenney-Einheiten) – für MultiMesh.
+static func kmerged(path: String) -> ArrayMesh:
+	var key := "kx" + path
+	if _meshes.has(key): return _meshes[key]
+	var s := kscene(path).instantiate()
+	var out := ArrayMesh.new()
+	var st := [[s, Transform3D()]]
+	while not st.is_empty():
+		var it: Array = st.pop_back()
+		var n: Node = it[0]
+		var xf: Transform3D = it[1]
+		if n is Node3D: xf = xf * (n as Node3D).transform
+		if n is MeshInstance3D and n.mesh:
+			var mi := n as MeshInstance3D
+			var nb := xf.basis.inverse().transposed()
+			for si in mi.mesh.get_surface_count():
+				var arr: Array = mi.mesh.surface_get_arrays(si)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for i in vs.size(): vs[i] = xf * vs[i]
+				arr[Mesh.ARRAY_VERTEX] = vs
+				if arr[Mesh.ARRAY_NORMAL] != null:
+					var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+					for i in ns.size(): ns[i] = (nb * ns[i]).normalized()
+					arr[Mesh.ARRAY_NORMAL] = ns
+				arr[Mesh.ARRAY_TANGENT] = null
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				var m: Material = mi.get_surface_override_material(si)
+				if m == null: m = mi.mesh.surface_get_material(si)
+				if path.begins_with("nature-kit") and m is BaseMaterial3D: m = _natural(m)
+				out.surface_set_material(out.get_surface_count() - 1, m)
+		for c in n.get_children(): st.append([c, xf])
+	s.free()
+	_meshes[key] = out
+	return out
+
+static var _nat := {}
+## Kenney-Natur-Farben (türkis) zu sattem Grün verschieben.
+static func _natural(m: BaseMaterial3D) -> BaseMaterial3D:
+	if _nat.has(m): return _nat[m]
+	var c := m.albedo_color
+	var out := m
+	if c.s > 0.25 and c.h > 0.36 and c.h < 0.56:
+		out = m.duplicate()
+		var h := remap(c.h, 0.36, 0.56, 0.22, 0.33)
+		out.albedo_color = Color.from_hsv(h, minf(c.s * 1.0, 0.7), c.v * 0.9)
+	elif (c.h > 0.68 or c.h < 0.03) and c.s < 0.45 and c.s > 0.05:
+		out = m.duplicate()
+		out.albedo_color = Color.from_hsv(0.07, clampf(c.s + 0.15, 0.25, 0.5), c.v * 0.85)
+	_nat[m] = out
+	return out

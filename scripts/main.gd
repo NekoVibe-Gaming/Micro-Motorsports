@@ -18,6 +18,7 @@ const LAKE := {"c": Vector3(300, 0, 330), "r": Vector2(95, 62)}
 var houses: Array = [] # [x, z, rot, seed]
 var _trees := {} # Bucket -> [[mm, idx, pos]]
 var _tree_mm: Array[MultiMesh] = []
+var deco: WorldDeco
 @onready var tool: Node3D = $BuildTool
 @onready var hud: CanvasLayer = $HUD
 @onready var rig: Node3D = $CameraRig
@@ -25,11 +26,13 @@ var _tree_mm: Array[MultiMesh] = []
 func _ready() -> void:
 	Traffic.root = self
 	_environment()
-	_ground()
+	deco = WorldDeco.new(); deco.main = self; add_child(deco)
+	deco.build_static()
 	var data: Dictionary = SaveSystem.pending
 	SaveSystem.pending = {}
 	if data.is_empty(): _new_world()
 	else: _load_world(data)
+	deco.populate()
 	_trees_plant()
 	_clear_trees()
 	Roads.changed.connect(_clear_trees)
@@ -89,7 +92,7 @@ func can_place(kind: String, pos: Vector3, rot: float) -> String:
 		for p in Roads.edges[e].pts:
 			var l: Vector3 = inv * (p - pos)
 			if absf(l.x) < sz.x / 2 + 5 and l.z > -sz.y / 2 - 5 and l.z < sz.y / 2 + 4: return "Straße im Weg"
-	if pos.length() > 1100: return "Außerhalb der Karte"
+	if pos.length() > WorldDeco.PLAY_R - 20.0: return "Außerhalb der Karte"
 	return ""
 
 func place_building(kind: String, pos: Vector3, rot: float) -> Node3D:
@@ -195,8 +198,8 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.05; env.tonemap_white = 6.0
 	env.ssao_enabled = true; env.ssao_radius = 2.5; env.ssao_intensity = 1.6
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_bloom = 0.04
-	env.fog_enabled = true; env.fog_light_color = Color(0.78, 0.86, 0.94); env.fog_density = 0.0006; env.fog_aerial_perspective = 0.4
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.04
+	env.fog_enabled = true; env.fog_light_color = Color(0.78, 0.86, 0.94); env.fog_density = 0.0006; env.fog_aerial_perspective = 0.2; env.fog_sky_affect = 0.5
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.06; env.adjustment_contrast = 1.04
 	we.environment = env
 	add_child(we)
 	var sun: DirectionalLight3D = $Sun
@@ -205,49 +208,33 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	Weather.setup(sun, env, self)
 
-func _ground() -> void:
-	var k := Kit.new()
-	var noise := FastNoiseLite.new(); noise.seed = 7; noise.frequency = 0.004
-	var n2 := FastNoiseLite.new(); n2.seed = 11; n2.frequency = 0.02
-	var S := 1400.0; var N := 112
-	var cell := S * 2 / N
-	var col := func(x: float, z: float) -> Color:
-		var a := noise.get_noise_2d(x, z) * 0.5 + 0.5; var b := n2.get_noise_2d(x, z) * 0.5 + 0.5
-		var c: Color = Art.PAL.grass.lerp(Art.PAL.grass2, a).lerp(Art.PAL.meadow, clampf((b - 0.6) * 2.5, 0, 0.6))
-		var lk := Vector2((x - LAKE.c.x) / (LAKE.r.x + 16), (z - LAKE.c.z) / (LAKE.r.y + 16)).length()
-		if lk < 1.0: c = c.lerp(Art.PAL.sand, clampf((1.0 - lk) * 4.0, 0, 1))
-		return c
-	for i in N:
-		for j in N:
-			var x0 := -S + i * cell; var z0 := -S + j * cell
-			var p := [Vector3(x0, 0, z0), Vector3(x0 + cell, 0, z0), Vector3(x0 + cell, 0, z0 + cell), Vector3(x0, 0, z0 + cell)]
-			var cc: Color = col.call(x0 + cell / 2, z0 + cell / 2)
-			k.quad_up(p[0], p[1], p[2], p[3], cc)
-	Art.mesh_node(self, k.commit())
-	var w := Kit.new() # See
-	for i in 40:
-		var a0 := TAU * i / 40; var a1 := TAU * (i + 1) / 40
-		w.tri_up(LAKE.c + Vector3(0, 0.15, 0), LAKE.c + Vector3(cos(a0) * LAKE.r.x, 0.15, sin(a0) * LAKE.r.y), LAKE.c + Vector3(cos(a1) * LAKE.r.x, 0.15, sin(a1) * LAKE.r.y), Art.PAL.water)
-	var wm := StandardMaterial3D.new(); wm.vertex_color_use_as_albedo = true; wm.vertex_color_is_srgb = true; wm.roughness = 0.08; wm.metallic = 0.2
-	Art.mesh_node(self, w.commit(), Vector3.ZERO, 0.0, wm)
+## Deko-Instanz (MultiMesh-Index) registrieren, damit sie unter Straßen/Gebäuden ausgeblendet wird.
+func reg_deco(mm: MultiMesh, i: int, p: Vector3) -> void:
+	var b := Vector2i(floori(p.x / 20.0), floori(p.z / 20.0))
+	if not _trees.has(b): _trees[b] = []
+	_trees[b].append([mm, i])
 
 func _trees_plant() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	var noise := FastNoiseLite.new(); noise.seed = 3; noise.frequency = 0.006
-	const TREES := ["tree_default", "tree_pineTallA", "tree_oak", "tree_detailed", "plant_bushLarge", "tree_fat", "tree_pineRoundC"]
-	var per := [[], [], [], [], [], [], []]
-	for i in 9000:
-		var p := Vector3(rng.randf_range(-1300, 1300), 0, rng.randf_range(-1300, 1300))
+	const TREES := ["tree_default", "tree_pineTallA", "tree_oak", "tree_detailed", "plant_bushLarge", "tree_fat", "tree_pineRoundC",
+		"tree_oak_fall", "tree_default_fall", "tree_detailed_dark", "plant_bushDetailed", "tree_plateau"]
+	var per := [[], [], [], [], [], [], [], [], [], [], [], []]
+	for i in 30000:
+		var p := Vector3(rng.randf_range(-1100, 1100), 0, rng.randf_range(-1100, 1100))
+		if p.length() > WorldDeco.PLAY_R + 40.0: continue
 		var n := noise.get_noise_2d(p.x, p.z)
-		if n < 0.12 and rng.randf() > 0.04: continue
-		if Roads.blocker_at(p, 8.0) != "": continue
+		if n < 0.15 and rng.randf() > 0.025: continue
+		if n >= 0.15 and rng.randf() > clampf((n - 0.1) * 3.0, 0.25, 0.9): continue
+		if Roads.blocker_at(p, 8.0) != "" or not deco.free_at(p, 6.0): continue
+		if Vector2((p.x - LAKE.c.x) / LAKE.r.x, (p.z - LAKE.c.z) / LAKE.r.y).length() < 1.2: continue
 		var city := false
 		for c in CITIES: if p.distance_to(c.c) < 150 * c.s: city = true
 		if city: continue
-		var v: int = (1 if rng.randf() < 0.6 else 6) if n > 0.35 else [0, 2, 3, 4, 5][rng.randi() % 5]
-		per[v].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(4.5, 7.5)), p))
+		var v: int = [1, 6, 1, 9, 3][rng.randi() % 5] if n > 0.38 else [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 0, 2][rng.randi() % 12]
+		per[v].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(5.5, 9.5)), p))
 	for v in TREES.size():
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.kmesh("nature-kit/" + TREES[v]); mm.instance_count = per[v].size()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.kmerged("nature-kit/" + TREES[v]); mm.instance_count = per[v].size()
 		for i in per[v].size():
 			mm.set_instance_transform(i, per[v][i])
 			var b := Vector2i(floori(per[v][i].origin.x / 20.0), floori(per[v][i].origin.z / 20.0))
