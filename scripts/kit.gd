@@ -182,14 +182,35 @@ func loft(secs: Array, colf: Callable, seg := 20, cap := true) -> void:
 				else: v(c0, e[1], cc); v(r[(i + 1) % seg], e[1], cc); v(r[i], e[1], cc)
 
 ## Band entlang Polyline (flach, Breite w, Höhe y) – Bordsteine, Markierungen.
-func ribbon(pts: PackedVector3Array, w0: float, w1: float, y: float, col: Color, colb := Color(0, 0, 0, 0), stripe := 0.0) -> void:
+## Durchgehendes Band (Gehrung an den Knicken → keine Lücken/Zacken in Kurven). closed: Polyline ist eine Schleife.
+func ribbon(pts: PackedVector3Array, w0: float, w1: float, y: float, col: Color, colb := Color(0, 0, 0, 0), stripe := 0.0, closed := false) -> void:
+	var nr := miter(pts, closed)
 	for i in pts.size() - 1:
 		var d := (pts[i + 1] - pts[i]); d.y = 0
 		if d.length() < 0.001: continue
-		var r := d.normalized().cross(Vector3.UP)
 		var c := col if colb.a == 0 or int(i / maxf(stripe, 1)) % 2 == 0 else colb
 		var a := pts[i]; var b := pts[i + 1]
-		quad(a + r * w0 + Vector3.UP * y, b + r * w0 + Vector3.UP * y, b + r * w1 + Vector3.UP * y, a + r * w1 + Vector3.UP * y, c)
+		quad(a + nr[i] * w0 + Vector3.UP * y, b + nr[i + 1] * w0 + Vector3.UP * y, b + nr[i + 1] * w1 + Vector3.UP * y, a + nr[i] * w1 + Vector3.UP * y, c)
+
+## Seitenvektoren je Punkt (rechts der Laufrichtung), mit Gehrungslänge (max. ×2).
+static func miter(pts: PackedVector3Array, closed := false) -> PackedVector3Array:
+	var n := pts.size()
+	var out := PackedVector3Array(); out.resize(n)
+	for i in n:
+		var ip := i - 1; var inx := i + 1
+		if closed:
+			if i == 0: ip = n - 2
+			if i == n - 1: inx = 1
+		ip = maxi(ip, 0); inx = mini(inx, n - 1)
+		var d1 := pts[i] - pts[ip]; var d2 := pts[inx] - pts[i]
+		d1.y = 0; d2.y = 0
+		if d1.length() < 0.001: d1 = d2
+		if d2.length() < 0.001: d2 = d1
+		var r1 := d1.normalized().cross(Vector3.UP); var r2 := d2.normalized().cross(Vector3.UP)
+		var m := (r1 + r2).normalized()
+		if m.length() < 0.5: m = r2
+		out[i] = m / maxf(m.dot(r2), 0.5)
+	return out
 
 func commit(m: ArrayMesh = null) -> ArrayMesh:
 	if _n == 0: return m if m else ArrayMesh.new()

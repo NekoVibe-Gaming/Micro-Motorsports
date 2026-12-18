@@ -75,7 +75,7 @@ func _spawn(kind: String, n: String, pos: Vector3, rot: float, extra := {}, id :
 ## Freie Fläche für ein Gebäude? "" = ok, sonst Grund.
 func can_place(kind: String, pos: Vector3, rot: float) -> String:
 	var sz: Vector2 = Company.DEFS[kind].size
-	if kind in ["kart_own", "circuit"]: sz = Vector2(150, 100) if kind == "circuit" else Vector2(90, 64)
+	if kind in ["kart_own", "circuit"]: sz = Vector2(150, 100) if kind == "circuit" else Vector2(120, 84)
 	var bas := Basis(Vector3.UP, rot)
 	var x := -sz.x / 2
 	while x <= sz.x / 2:

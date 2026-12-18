@@ -78,6 +78,24 @@ func _ready() -> void:
 			if pair[0] > 50: sum_hi += pos
 			else: sum_lo += pos
 	ok(sum_hi < sum_lo, "Rennsim: starkes Paket im Schnitt vorne (%.1f vs %.1f)" % [sum_hi / 40.0, sum_lo / 40.0])
+	# --- Streckenlayouts: keine Überlappung (Fahrbahn + Kies + Abstand)
+	for cls in ["kart", "gt"]:
+		var B := preload("res://scripts/building.gd")
+		var sz := Vector2(120, 84) if cls == "kart" else Vector2(150, 100)
+		var tw: float = B.TRACK_W[cls]; var gr := 2.5 if cls == "kart" else 4.0
+		var L := B.layout(cls, sz.x / 2 - tw / 2 - 8, sz.y / 2 - tw / 2 - 8)
+		var cum := [0.0]
+		for i in range(1, L.size()): cum.append(cum[i - 1] + L[i - 1].distance_to(L[i]))
+		var total: float = cum[cum.size() - 1]
+		var need := tw + 2 * gr + 2.0
+		var worst := 1e9
+		for i in L.size():
+			for j in range(i + 1, L.size()):
+				var arc: float = minf(cum[j] - cum[i], total - (cum[j] - cum[i]))
+				if arc > need * 2.5: worst = minf(worst, L[i].distance_to(L[j]))
+		var inside := L.size() > 0
+		for p in L: if absf(p.x) + tw / 2 + gr > sz.x / 2 or absf(p.z) + tw / 2 + gr > sz.y / 2: inside = false
+		ok(worst >= need and inside, "Layout %s überlappt nicht (min. Abstand %.1f m, nötig %.1f m)" % [cls, worst, need])
 	# --- Speichern (JSON-Rundlauf)
 	var snap: Dictionary = JSON.parse_string(JSON.stringify({"roads": Roads.snapshot(), "company": Company.snapshot()}))
 	var ne := Roads.edges.size(); var nc := Company.cars.size()

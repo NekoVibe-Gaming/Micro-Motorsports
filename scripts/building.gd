@@ -27,7 +27,7 @@ func _ready() -> void:
 	var def: Dictionary = Company.DEFS[kind]
 	if def.has("track") or kind == "track":
 		if def.has("track"): cls = def.track
-		size = Vector2(150, 100) if cls in ["gt", "proto", "formula"] else Vector2(90, 64)
+		size = Vector2(150, 100) if cls in ["gt", "proto", "formula"] else Vector2(120, 84)
 	else:
 		size = def.size
 	var front := global_transform * Vector3(0, 0, size.y / 2 + 9.0)
@@ -218,19 +218,24 @@ func _track(k: Kit) -> void:
 	var tw: float = TRACK_W[cls]
 	var hx := size.x / 2; var hz := size.y / 2
 	k.box(Vector3(0, 0.05, 0), Vector3(size.x, 0.1, size.y), Color(0.5, 0.72, 0.35)) # Rasen
-	_loop = _layout(hx - tw - 6, hz - tw - 6)
+	_loop = layout(cls, hx - tw / 2 - 8, hz - tw / 2 - 8)
 	_loop_cum = PackedFloat32Array([0.0])
 	for i in range(1, _loop.size()): _loop_cum.append(_loop_cum[i - 1] + _loop[i - 1].distance_to(_loop[i]))
-	k.ribbon(_loop, -tw / 2 - 3.5, tw / 2 + 3.5, 0.11, Color(0.86, 0.8, 0.62)) # Kiesbett
-	k.ribbon(_loop, -tw / 2, tw / 2, 0.14, Art.PAL.asphalt)
-	# Randsteine (rot/weiß) wo die Strecke stark kurvt
+	var gr := 2.5 if cls == "kart" else 4.0 # Kiesbett-Breite
+	k.ribbon(_loop, -tw / 2 - gr, tw / 2 + gr, 0.11, Color(0.86, 0.8, 0.62), Color(0, 0, 0, 0), 0.0, true) # Kiesbett
+	k.ribbon(_loop, -tw / 2, tw / 2, 0.14, Art.PAL.asphalt, Color(0, 0, 0, 0), 0.0, true)
+	k.ribbon(_loop, -tw / 2 + 0.3, -tw / 2 + 0.5, 0.15, Color.WHITE, Color(0, 0, 0, 0), 0.0, true) # Randlinien
+	k.ribbon(_loop, tw / 2 - 0.5, tw / 2 - 0.3, 0.15, Color.WHITE, Color(0, 0, 0, 0), 0.0, true)
+	# Randsteine (rot/weiß) durchgehend in Kurven, auf der Kurvenaußen- und -innenseite
 	var n := _loop.size()
+	var nr := Kit.miter(_loop, true)
 	for i in n - 1:
-		var a := _loop[(i - 1 + n - 1) % (n - 1)]; var b := _loop[i]; var c := _loop[i + 1]
-		if (b - a).angle_to(c - b) < 0.05: continue
-		var seg := PackedVector3Array([b, c])
-		var col: Color = Art.PAL.kerb_r if i % 2 == 0 else Color.WHITE
-		k.ribbon(seg, -tw / 2 - 1.0, -tw / 2, 0.16, col); k.ribbon(seg, tw / 2, tw / 2 + 1.0, 0.16, col)
+		var a0 := _loop[(i - 1 + n - 1) % (n - 1)]; var b0 := _loop[i]; var c0 := _loop[i + 1]
+		if (b0 - a0).angle_to(c0 - b0) < 0.06: continue
+		var col: Color = Art.PAL.kerb_r if (i / 1) % 2 == 0 else Color.WHITE
+		for sd in [[-tw / 2 - 1.2, -tw / 2], [tw / 2, tw / 2 + 1.2]]:
+			var u := Vector3.UP * 0.17
+			k.quad(b0 + nr[i] * sd[0] + u, c0 + nr[i + 1] * sd[0] + u, c0 + nr[i + 1] * sd[1] + u, b0 + nr[i] * sd[1] + u, col)
 	# Start/Ziel (Karomuster) + Boxengasse + Tribüne an der Startgeraden
 	var s0 := _loop[0]; var s1 := _loop[1]
 	var fw := (s1 - s0).normalized(); var rt := fw.cross(Vector3.UP)
@@ -246,7 +251,7 @@ func _track(k: Kit) -> void:
 		var q := _loop[mini((i * (n - 1)) / 10 + 4, n - 1)]
 		var r := (q - p).normalized().cross(Vector3.UP)
 		var br := Art.kmodel("racing-kit/" + ("barrierRed" if i % 2 else "barrierWhite"), 5.0, -atan2((q - p).z, (q - p).x) + PI / 2)
-		br.position = p + r * (tw / 2 + 5.5); add_child(br)
+		br.position = p + r * (tw / 2 + gr + 2.0); add_child(br)
 	var ang := -atan2(fw.z, fw.x)
 	var big := cls != "kart"
 	var out := 1.0 if (s0 + rt).length() > s0.length() else -1.0 # Seite außerhalb der Runde
@@ -263,14 +268,14 @@ func _track(k: Kit) -> void:
 		var p := _loop[(i * (n - 1)) / 14]
 		var q := _loop[mini((i * (n - 1)) / 14 + 1, n - 1)]
 		var r := (q - p).normalized().cross(Vector3.UP)
-		k.box(p - r * (tw / 2 + 4.5) + Vector3.UP * 0.6, Vector3(6, 1.2, 0.3), Art.LIVERY[i % Art.LIVERY.size()], -atan2((q - p).z, (q - p).x))
+		k.box(p - r * (tw / 2 + gr + 2.5) + Vector3.UP * 0.6, Vector3(6, 1.2, 0.3), Art.LIVERY[i % Art.LIVERY.size()], -atan2((q - p).z, (q - p).x))
 	_ambient_cars()
 
 ## Geschlossenes Layout aus Kontrollpunkten (Catmull-Rom), Varianten je Klasse.
-func _layout(ax: float, az: float) -> PackedVector3Array:
+static func layout(cls: String, ax: float, az: float) -> PackedVector3Array:
 	var cp: Array
 	if cls == "kart":
-		cp = [[-0.2, 0.85], [0.6, 0.85], [0.95, 0.5], [0.8, -0.1], [0.3, -0.2], [0.1, -0.75], [-0.5, -0.9], [-0.95, -0.4], [-0.7, 0.2], [-0.3, 0.1], [-0.6, 0.6]]
+		cp = [[-0.45, 0.9], [0.45, 0.9], [0.92, 0.55], [0.9, -0.45], [0.5, -0.9], [0.1, -0.45], [-0.3, -0.9], [-0.85, -0.75], [-0.95, 0.2]]
 	else:
 		cp = [[-0.3, 0.88], [0.5, 0.88], [0.92, 0.6], [0.95, -0.2], [0.65, -0.85], [0.1, -0.6], [-0.2, -0.9], [-0.8, -0.75], [-0.95, 0.0], [-0.8, 0.6]]
 	var pts := []

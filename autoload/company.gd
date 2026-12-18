@@ -28,7 +28,7 @@ const DEFS := {
 		"desc": "Jede Woche neue Fahrer zur Auswahl. Fahrer mit Pace, Konstanz und Regen-Können verpflichten."},
 	"factory": {"name": "Rennwagen-Manufaktur", "cat": "shop", "tier": 4, "cost": 25000, "size": Vector2(38, 26), "bays": 5,
 		"desc": "Große Garage (5 Plätze). Fahrgestelle 25 % günstiger, Verkaufspreis +20 %."},
-	"kart_own": {"name": "Eigene Kartbahn", "cat": "sport", "tier": 4, "cost": 18000, "size": Vector2(90, 64), "track": "kart",
+	"kart_own": {"name": "Eigene Kartbahn", "cat": "sport", "tier": 4, "cost": 18000, "size": Vector2(120, 84), "track": "kart",
 		"desc": "Deine eigene Strecke: veranstaltet wöchentliche Kart-Events. Fans aus den Städten bringen Ticketgeld."},
 	"circuit": {"name": "Eigene Rennstrecke", "cat": "sport", "tier": 5, "cost": 60000, "size": Vector2(150, 100), "track": "gt",
 		"desc": "Großer Rundkurs mit Tribüne. Wöchentliche GT-Events, Ticket- und Sponsoreinnahmen. Staus = weniger Fans!"},
@@ -37,7 +37,7 @@ const DEFS := {
 		"desc": "Dein Firmensitz: Übersicht über Fahrer, Finanzen und Fortschritt. Nachwuchsfahrer verpflichten."},
 	"customer": {"name": "Kundenwerkstatt", "cat": "", "tier": 1, "cost": 0, "size": Vector2(16, 12),
 		"desc": "Werkstatt in der Stadt. Bestellt Rohteile (später Tuningteile). Pünktliche Lieferung = Geld + Ruf."},
-	"track": {"name": "Rennstrecke", "cat": "", "tier": 1, "cost": 0, "size": Vector2(90, 64),
+	"track": {"name": "Rennstrecke", "cat": "", "tier": 1, "cost": 0, "size": Vector2(120, 84),
 		"desc": "Fremde Strecke mit Rennkalender. Melde Fahrer + Wagen an; der Renntransporter muss vor dem Renntag ankommen."},
 }
 ## Fahrzeugklassen: Basiswerte, Preis, Basis-Rundenzeit.
