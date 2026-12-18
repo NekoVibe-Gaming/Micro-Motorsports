@@ -18,7 +18,7 @@ var _dirty_t := 0.0
 var _carwin: PanelContainer
 var _car_id := ""
 var _car_vp: SubViewport
-var _car_mi: MeshInstance3D
+var _car_mi: Node3D
 var _car_box: VBoxContainer
 var _dialog: PanelContainer
 var _toasts: VBoxContainer
@@ -428,7 +428,7 @@ func _build_carwin() -> void:
 	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-45, -30, 0); l.light_energy = 1.3; l.shadow_enabled = true; _car_vp.add_child(l)
 	var fl := Kit.new(); fl.cyl(Vector3(0, -0.06, 0), 3.6, 0.06, Color(0.32, 0.34, 0.38), 40)
 	var floor_mi := MeshInstance3D.new(); floor_mi.mesh = fl.commit(); floor_mi.material_override = Art.vmat(); _car_vp.add_child(floor_mi)
-	_car_mi = MeshInstance3D.new(); _car_mi.material_override = Art.paint(); _car_vp.add_child(_car_mi)
+	_car_mi = Node3D.new(); _car_vp.add_child(_car_mi)
 	var cam := Camera3D.new(); cam.fov = 35; _car_vp.add_child(cam); cam.position = Vector3(0, 3.2, 8.0); cam.rotation_degrees = Vector3(-20, 0, 0)
 	_car_box = _vbox(left, 4)
 	var right := _vbox(h, 6); right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -443,7 +443,8 @@ func open_car(id: String) -> void:
 func _rebuild_car() -> void:
 	if not Company.cars.has(_car_id): _carwin.visible = false; return
 	var c: Dictionary = Company.cars[_car_id]
-	_car_mi.mesh = Art.race_car(c.cls, Color.from_string(c.c1, Color.RED), Color.from_string(c.c2, Color.WHITE))
+	for x in _car_mi.get_children(): x.queue_free()
+	_car_mi.add_child(Art.race_model(c.cls, Art.livery_index(c.c1)))
 	var sc := 1.6 if c.cls == "kart" else 1.0
 	_car_mi.scale = Vector3.ONE * sc
 	for x in _car_box.get_children(): x.queue_free()

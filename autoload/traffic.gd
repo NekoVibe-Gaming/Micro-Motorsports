@@ -39,8 +39,7 @@ func spawn(s: int, t: int, kind: String, col: Color, accent: Color, on_arrive: C
 	v.length = {"car": 4.5, "van": 5.0, "truck": 8.5, "transporter": 10.0}.get(kind, 4.5)
 	v.cum = PackedFloat32Array([0.0])
 	for i in range(1, v.pts.size()): v.cum.append(v.cum[i - 1] + v.pts[i - 1].distance_to(v.pts[i]))
-	var mi := MeshInstance3D.new(); mi.mesh = Art.road_vehicle(kind, col, accent); mi.material_override = Art.paint()
-	v.add_child(mi)
+	v.add_child(Art.vehicle_model(kind, randi()))
 	root.add_child(v)
 	v.position = v.pts[0]
 	if v.pts.size() > 1: v.look_at(v.pts[1], Vector3.UP)

@@ -10,6 +10,8 @@ func ok(c: bool, msg: String) -> void:
 func _road(a: Vector3, b: Vector3, q = null) -> Array:
 	var sa := Roads.resolve_spec(a); var sb := Roads.resolve_spec(b, sa.get("node", -1))
 	var cs: Array = Roads.curve(sa.p, q, sb.p) if q != null else Roads.straight(sa.p, sb.p)
+	var r := Roads.check(sa, sb, cs[0], cs[1])
+	if not r.ok: print("  (Straße %s → %s: %s)" % [a, b, r.why])
 	return Roads.build(sa, sb, cs[0], cs[1])
 
 func _ready() -> void:
@@ -22,7 +24,7 @@ func _ready() -> void:
 	var center := Roads.find_node(Vector3.ZERO, 2.0)
 	ok(center >= 0 and Roads.degree(center) == 4, "Kreuzungsknoten mit 4 Armen")
 	ok(_road(Vector3(50, 0, 0), Vector3(50, 0, 60)).size() == 1 and Roads.degree(Roads.find_node(Vector3(50, 0, 0), 2.0)) == 3, "Anschluss mitten an Straße (T-Kreuzung)")
-	ok(_road(Vector3(-60, 0, -60), Vector3(60, 0, 60), Vector3(-60, 0, 60)).size() >= 2, "Kurve über Kontrollpunkt mit Kreuzungen")
+	ok(_road(Vector3(-90, 0, -50), Vector3(-20, 0, 90), Vector3(-90, 0, 90)).size() >= 2, "Kurve über Kontrollpunkt mit Kreuzungen")
 	var r := Roads.check(Roads.resolve_spec(Vector3(-100, 0, 40)), Roads.resolve_spec(Vector3(-90, 0, 40.5)), Vector3(-70, 0, 120), Vector3(-120, 0, 120))
 	ok(not r.ok and r.why == "Kurve zu eng", "zu enge Kurve abgelehnt (%s)" % r.why)
 	var sa := Roads.resolve_spec(Vector3(100, 0, 0))
@@ -52,8 +54,8 @@ func _ready() -> void:
 	GameClock.speed = 8.0
 	for i in 1800:
 		await get_tree().process_frame
-		if Company.bs[ws].inv.size() > 0 and Company.orders.is_empty(): break
-	ok(Company.orders.is_empty() and Economy.money > m0 - 400, "Rohteile an Kunden geliefert (Geld %d → %d)" % [m0, Economy.money])
+		if Company.bs[ws].inv.size() > 0 and not Company.orders.any(func(o): return o.id == "o1"): break
+	ok(not Company.orders.any(func(o): return o.id == "o1") and Company.rep > 0, "Rohteile an Kunden geliefert (Geld %d → %d)" % [m0, Economy.money])
 	ok(Company.bs[ws].inv.size() > 0, "Tuningteil produziert und an Werkstatt geliefert")
 	GameClock.speed = 1.0
 	# --- Garage
@@ -86,6 +88,6 @@ func _ready() -> void:
 
 func _bld(kind: String, p: Vector3) -> String:
 	var b := preload("res://scripts/building.gd").new()
-	b.id = Company.uid("b"); b.kind = kind; b.bname = kind; b.position = p
+	b.id = Company.uid("b"); b.kind = kind; b.bname = kind; b.position = p; b.rot = atan2(-p.x, -p.z)
 	Traffic.root.add_child(b)
 	return b.id

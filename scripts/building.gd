@@ -42,7 +42,7 @@ func _ready() -> void:
 		if kind == "track": Company.ensure_events(id)
 	_build_model()
 	add_child(_cars)
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _label.font_size = 44; _label.outline_size = 12; _label.pixel_size = 0.0011; _label.fixed_size = true
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _label.font_size = 44; _label.outline_size = 12; _label.pixel_size = 0.0006; _label.fixed_size = true
 	_label.modulate = Color.WHITE; _label.outline_modulate = Color(0.1, 0.12, 0.18, 0.85); _label.no_depth_test = true
 	_label.position = Vector3(0, 16 if size.x < 60 else 22, 0); _label.render_priority = 5
 	add_child(_label)
@@ -88,9 +88,9 @@ func _show_cars() -> void:
 	var ids := Company.cars_at(id)
 	for i in ids.size():
 		var c: Dictionary = Company.cars[ids[i]]
-		var m := Art.race_car(c.cls, Color.from_string(c.c1, Color.RED), Color.from_string(c.c2, Color.WHITE))
 		var p := _bay_pos(i)
-		Art.mesh_node(_cars, m, p, PI, Art.paint())
+		var m := Art.race_model(c.cls, Art.livery_index(c.c1)); m.position = p; m.rotation.y = PI
+		_cars.add_child(m)
 		car_spots.append({"pos": global_transform * p, "car": c.id})
 
 # --- Modelle ----------------------------------------------------------------
@@ -119,6 +119,7 @@ func _windows(k: Kit, x0: float, x1: float, y: float, z: float, h: float, step: 
 		x += step
 
 func _hq(k: Kit, hx: float, hz: float, acc: Color) -> void:
+	_pylon(k, Vector3(hx - 2, 0, hz - 1), acc)
 	var w := Art.PAL.wall
 	k.bbox(Vector3(-2, 5.5, -2), Vector3(hx * 1.4, 11, hz * 1.2), w, 0.4)
 	for f in 3:
@@ -134,22 +135,24 @@ func _hq(k: Kit, hx: float, hz: float, acc: Color) -> void:
 	for i in 4: # Parkplatz
 		k.box(Vector3(hx - 3.5, 0.18, -hz + 2 + i * 3.2), Vector3(4.5, 0.02, 0.15), Art.PAL.line)
 
+## Kenney-Gebäude als Hauptkörper (Industrie-Kit), skaliert auf die Grundfläche.
+func _kenney(path: String, w: float, pos: Vector3, yaw := 0.0) -> void:
+	var m := Art.kmodel(path, w, yaw); m.position = pos; add_child(m)
+
+## Pylon-Schild in Firmenfarbe vor dem Gebäude.
+func _pylon(k: Kit, pos: Vector3, acc: Color) -> void:
+	k.box(pos + Vector3(0, 3.0, 0), Vector3(0.5, 6.0, 0.5), Color(0.3, 0.32, 0.36))
+	k.bbox(pos + Vector3(0, 6.6, 0), Vector3(3.6, 2.4, 0.5), acc, 0.15)
+	k.box(pos + Vector3(0, 6.6, 0.27), Vector3(3.0, 1.6, 0.04), Color(0.98, 0.98, 0.96))
+
 func _supplier(k: Kit, hx: float, hz: float, acc: Color) -> void:
-	var wall := Color(0.88, 0.86, 0.82)
-	k.box(Vector3(-hx * 0.2, 4, -1), Vector3(hx * 1.5, 8, hz * 1.5), wall)
-	k.roof(Vector3(-hx * 0.2, 8, -1), Vector3(hx * 1.5, 2.2, hz * 1.5), Color(0.55, 0.58, 0.62), PI / 2, 0.5)
-	for i in 3:
-		var x := -hx * 0.75 + i * 5.5
-		k.box(Vector3(x, 2.4, -1 + hz * 0.75 + 0.05), Vector3(4, 4.4, 0.12), Color(0.35, 0.37, 0.4))
-		for j in 6: k.box(Vector3(x, 0.6 + j * 0.7, -1 + hz * 0.75 + 0.12), Vector3(3.9, 0.08, 0.05), Color(0.5, 0.52, 0.55))
-		k.box(Vector3(x, 4.9, -1 + hz * 0.75 + 0.15), Vector3(4.2, 0.4, 0.3), acc)
-	k.box(Vector3(-hx * 0.2, 8.6, -1 + hz * 0.75 + 0.3), Vector3(10, 1.6, 0.3), acc)
+	_kenney("city-kit-industrial/building-a", size.x * 0.75, Vector3(-hx * 0.2, 0.15, -2))
+	_pylon(k, Vector3(hx - 3, 0, hz - 2), acc)
 	for i in 5: # Paletten + Kisten
-		var p := Vector3(hx - 3.5, 0, -hz + 2.5 + i * 3.0)
-		k.box(p + Vector3(0, 0.25, 0), Vector3(2.2, 0.2, 2.2), Art.PAL.wood)
-		for j in (i % 3) + 1: k.box(p + Vector3(0, 0.75 + j * 1.0, 0), Vector3(1.9, 0.95, 1.9), acc.lerp(Art.PAL.wood, 0.5 if j % 2 else 0.0))
-	k.box(Vector3(hx - 8, 1.0, hz - 2), Vector3(1.4, 1.2, 2.2), Color(0.98, 0.78, 0.12)) # Stapler
-	k.box(Vector3(hx - 8, 2.2, hz - 1.6), Vector3(0.1, 2.4, 0.1), Art.PAL.dark)
+		var p := Vector3(hx - 3.5, 0, -hz + 2.5 + i * 2.6)
+		k.box(p + Vector3(0, 0.25, 0), Vector3(2.0, 0.2, 2.0), Art.PAL.wood)
+		for j in (i % 3) + 1: k.box(p + Vector3(0, 0.75 + j * 1.0, 0), Vector3(1.7, 0.95, 1.7), acc.lerp(Art.PAL.wood, 0.5 if j % 2 else 0.0))
+	var sc := Art.kmodel("city-kit-industrial/shipping-container-a", 6.0, PI / 2); sc.position = Vector3(-hx + 2, 0.15, hz - 3); add_child(sc)
 
 func _garage(k: Kit, hx: float, hz: float, acc: Color) -> void:
 	var n: int = Company.DEFS[kind].bays
@@ -177,29 +180,20 @@ func _garage(k: Kit, hx: float, hz: float, acc: Color) -> void:
 	for i in 3: # Reifenstapel
 		for j in 4: k.cyl(Vector3(-hx - 1.0, 0.2 + j * 0.42, zf + 1.5 + i * 1.3), 0.55, 0.38, Art.PAL.tire, 10, -1)
 
+const TUNER_MODEL := {"engine": "building-m", "chassis": "building-c", "tires": "building-e", "aero": "building-g"}
 func _tuner(k: Kit, hx: float, hz: float, acc: Color) -> void:
-	var wall := Color(0.96, 0.95, 0.93)
-	k.bbox(Vector3(0, 3.5, -1), Vector3(size.x * 0.8, 7, size.y * 0.7), wall, 0.3)
-	k.box(Vector3(0, 2.6, -1 + size.y * 0.35 + 0.05), Vector3(size.x * 0.7, 4.0, 0.12), Art.PAL.glass)
-	for i in 6: k.box(Vector3(-size.x * 0.35 + i * size.x * 0.14, 2.6, -1 + size.y * 0.35 + 0.12), Vector3(0.15, 4.0, 0.1), Color(0.8, 0.8, 0.82))
-	k.box(Vector3(0, 6.2, -1 + size.y * 0.35 + 0.1), Vector3(size.x * 0.82, 1.2, 0.2), acc)
-	k.box(Vector3(0, 7.1, -1), Vector3(size.x * 0.82, 0.3, size.y * 0.72), acc.darkened(0.2))
-	match kind: # Erkennungszeichen auf dem Dach
-		"engine":
-			k.box(Vector3(0, 8.4, -1), Vector3(4, 2.2, 3), Color(0.35, 0.37, 0.42))
-			for i in 4: k.cyl(Vector3(-1.2 + i * 0.8, 9.5, -1), 0.3, 1.0, Art.PAL.rim, 8)
-			k.cyl(Vector3(hx - 3, 0, -hz + 3), 0.5, 10, Color(0.55, 0.55, 0.58), 8)
-		"chassis":
-			for i in 5: k.cyl(Vector3(0, 7.3 + i * 0.6, -1), 1.0, 0.25, Color(0.95, 0.75, 0.1), 10)
+	_kenney("city-kit-industrial/" + TUNER_MODEL[kind], size.x * 0.8, Vector3(0, 0.15, -2))
+	_pylon(k, Vector3(hx - 2.5, 0, hz - 1.5), acc)
+	match kind:
 		"tires":
-			for i in 4: k.cyl(Vector3(-2 + (i % 2) * 4, 7.3, -1 + (i / 2) * 2.5 - 1.2), 1.2, 0.9, Art.PAL.tire, 12, -1)
 			for i in 3:
-				for j in 5: k.cyl(Vector3(hx - 2, 0.2 + j * 0.45, -hz + 3 + i * 1.5), 0.6, 0.42, Art.PAL.tire, 10, -1)
+				for j in 5: k.cyl(Vector3(-hx + 1.5, 0.2 + j * 0.45, hz - 2 - i * 1.5), 0.6, 0.42, Art.PAL.tire, 10, -1)
+		"engine":
+			var t := Art.kmodel("city-kit-industrial/detail-tank", 4.0); t.position = Vector3(-hx + 2.5, 0.15, hz - 3); add_child(t)
 		"aero":
-			k.box(Vector3(0, 9.0, -1), Vector3(9, 0.3, 2.2), acc)
-			for sx in [-1.0, 1.0]: k.box(Vector3(sx * 4.4, 8.3, -1), Vector3(0.2, 1.8, 2.6), acc.darkened(0.2))
-			k.cyl(Vector3(-hx + 4, 0, -hz + 4), 2.2, 5.5, Color(0.8, 0.82, 0.85), 14) # Windkanal-Röhre
-	k.box(Vector3(hx - 3, 0.25, hz - 3), Vector3(5, 0.04, 5), Color(0.25, 0.27, 0.3)) # Prüfstand-Platz
+			k.cyl(Vector3(-hx + 3, 0.15, hz - 3), 2.0, 4.5, Color(0.8, 0.82, 0.85), 14)
+		"chassis":
+			for i in 4: k.cyl(Vector3(-hx + 2, 0.2 + i * 0.5, hz - 3), 0.9, 0.25, Color(0.95, 0.75, 0.1), 10)
 
 func _academy(k: Kit, hx: float, hz: float, acc: Color) -> void:
 	k.bbox(Vector3(-hx * 0.45, 4, -hz * 0.3), Vector3(size.x * 0.45, 8, size.y * 0.55), Art.PAL.wall, 0.3)
@@ -247,14 +241,24 @@ func _track(k: Kit) -> void:
 	var gant := s0 + Vector3.UP * 6
 	for sx in [-1.0, 1.0]: k.box(s0 + rt * sx * (tw / 2 + 1) + Vector3.UP * 3, Vector3(0.6, 6, 0.6), Art.PAL.dark)
 	k.box(gant, Vector3(0.8, 1.2, tw + 2.6), Art.PAL.track, -atan2(fw.z, fw.x))
-	var gs := s0 + fw * 18 + rt * -(tw / 2 + 8)
+	for i in 10: # Reifenstapel/Barrieren in Kurven
+		var p := _loop[(i * (n - 1)) / 10 + 3]
+		var q := _loop[mini((i * (n - 1)) / 10 + 4, n - 1)]
+		var r := (q - p).normalized().cross(Vector3.UP)
+		var br := Art.kmodel("racing-kit/" + ("barrierRed" if i % 2 else "barrierWhite"), 5.0, -atan2((q - p).z, (q - p).x) + PI / 2)
+		br.position = p + r * (tw / 2 + 5.5); add_child(br)
 	var ang := -atan2(fw.z, fw.x)
-	for row in 5:
-		k.box(gs + rt * -row * 1.4 + Vector3.UP * (0.5 + row * 0.8), Vector3(36, 1.0 + row * 1.6, 1.4), Color(0.7, 0.72, 0.75) if row % 2 else Color(0.2, 0.45, 0.85), ang)
-	k.box(gs + rt * -8 + Vector3.UP * 8, Vector3(38, 0.4, 9), Color(0.95, 0.95, 0.95), ang)
-	var pit := s0 + fw * 18 + rt * (tw / 2 + 9)
-	k.box(pit + Vector3.UP * 2.5, Vector3(30, 5, 6), Color(0.93, 0.93, 0.92), ang)
-	k.box(pit + Vector3.UP * 5.3, Vector3(31, 0.6, 7), Art.PAL.track, ang)
+	var big := cls != "kart"
+	var out := 1.0 if (s0 + rt).length() > s0.length() else -1.0 # Seite außerhalb der Runde
+	var ro := rt * out
+	for i in (5 if big else 3): # Tribünen (Kenney Racing Kit)
+		var g := Art.kmodel("racing-kit/" + ("grandStandCovered" if big else "grandStand"), 8.0, ang + (PI / 2 if out < 0 else -PI / 2))
+		g.position = s0 + fw * (4 + i * 8.5) + ro * (tw / 2 + 10); add_child(g)
+	for i in (5 if big else 2): # Boxengaragen
+		var g := Art.kmodel("racing-kit/pitsGarage", 6.5, ang + (PI / 2 if out < 0 else -PI / 2))
+		g.position = s0 - fw * (8 + i * 6.8) + ro * (tw / 2 + 9); add_child(g)
+	for i in 4:
+		var lp := Art.kmodel("racing-kit/lightPostLarge", 2.0); lp.position = s0 + fw * (-30 + i * 18) + ro * (tw / 2 + 4); add_child(lp)
 	for i in 14: # Fahnen/Banner rund um die Strecke
 		var p := _loop[(i * (n - 1)) / 14]
 		var q := _loop[mini((i * (n - 1)) / 14 + 1, n - 1)]
@@ -295,7 +299,7 @@ func _loop_at(d: float) -> Transform3D:
 
 func _ambient_cars() -> void:
 	for i in 2:
-		var mi := Art.mesh_node(self, Art.race_car(cls, Art.LIVERY[(i * 3 + 1) % Art.LIVERY.size()], Color.WHITE), Vector3.ZERO, 0.0, Art.paint())
+		var mi := Art.race_model(cls, i * 3 + 1); add_child(mi)
 		_ambient.append(mi)
 
 func _on_race(ev: Dictionary) -> void:
@@ -307,7 +311,7 @@ func _on_race(ev: Dictionary) -> void:
 	for i in res.size():
 		var r: Dictionary = res[i]
 		var col: Color = r.c
-		var mi := Art.mesh_node(self, Art.race_car(cls, col, Color.WHITE if not r.me else Color(1, 0.85, 0.1)), Vector3.ZERO, 0.0, Art.paint())
+		var mi := Art.race_model(cls, Art.LIVERY.find(col) if Art.LIVERY.has(col) else i); add_child(mi)
 		var lane: float = (float(i % 3) - 1.0) * TRACK_W[cls] * 0.25
 		_race_cars.append({"node": mi, "frac": tmin / maxf(r.time, tmin) if r.dnf < 0 else float(r.dnf) / ev.laps, "dnf": r.dnf >= 0, "lane": lane, "grid": i})
 	_race_t = 0.0

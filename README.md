@@ -22,3 +22,13 @@ Tests: + manager_test, progression_test (Tier-Korridore). Screenshot: tools/scre
 Abstandshaltung/Stau-Schlangen (Fleet.blocked), Ampel-Haltelinie. Logistik: Teile gebündelt (Transporter 3, LKW 6, Ladezeit 5 s), Wagen auf passendem
 Transport (Kart → Pickup + Anhänger, Rennwagen → Renntransporter), Fans 3 je PKW. Maßstab GRID 6 m, Gebäude ×1,9. Strecken mit echtem Layout
 (TrafficSim.blocked), sichtbare Rennen (scripts/race_view.gd: WE 8 Fahrzeuge, sonst 2). Grafik: sattere Palette, SSAO, Glow, Kontrast. Screenshot: tools/screenshot_10.gd.
+
+## 0.11 Neubau (ersetzt das Raster-System)
+- **Straßen** (autoload/roads.gd): freie Knoten + Bézier-Kanten. Gerade [R] in jedem Winkel, Kurve [C] (Start → Bogenpunkt → Ende), Abriss [X], Shift = 15°-Raster.
+  Kreuzungen entstehen automatisch beim Kreuzen/Anschließen. Prüfung: Mindestradius, Mindestwinkel, Gebäude, Kreuzungsabstand. Stauansicht [H].
+- **Mesh** (scripts/road_view.gd): Asphalt, Gehwege mit Bordstein, Mittel-/Randlinien, Kreuzungsflächen mit Eckradien, Haltelinien, Zebrastreifen, Wendekreise.
+- **Verkehr** (autoload/traffic.gd): Rechtsverkehr auf Spuren, Kreuzungsbögen, Abstand/Stau, Kurvenbremsen, Staukosten im Routing.
+- **Firma** (autoload/company.gd): Anno-Kategorien (Straßen/Produktion/Werkstätten/Motorsport/Team), Lieferant → Tuner (Teil + Ziel wählbar) → Werkstatt,
+  Garage mit sichtbaren Wagen (Teile ein-/ausbauen, Werte, Kauf/Verkauf), Fahrer (Akademie), Rennkalender, Anmeldung Fahrer+Wagen, Rennsim nach Werten.
+- **Grafik**: Kenney-Kits (CC0, assets/kenney: Car, Racing, City Suburban/Industrial/Roads, Nature) + prozedurale Garagen/Strecken.
+- Tests: `godot --headless -s tools/run.gd -- core_test`. Screenshots: `xvfb-run godot -s tools/run.gd -- shot_world /tmp/w`.

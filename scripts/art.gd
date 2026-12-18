@@ -228,3 +228,80 @@ static func house(seed: int) -> ArrayMesh:
 	var m := k.commit()
 	_meshes[key] = m
 	return m
+
+# --- Kenney-Modelle (CC0, assets/kenney) ---------------------------------------
+const K := "res://assets/kenney/"
+const KART := ["kart-oobi", "kart-oodi", "kart-ooli", "kart-oopi", "kart-oozi"]
+const FORMULA := ["raceCarRed", "raceCarGreen", "raceCarOrange", "raceCarWhite"]
+const CIVIL := ["sedan", "hatchback-sports", "suv", "taxi", "sedan-sports", "suv-luxury", "police"]
+const HOUSES := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u"]
+static var _scenes := {}
+static var _bounds := {}
+
+static func kscene(path: String) -> PackedScene:
+	if not _scenes.has(path): _scenes[path] = load(K + path + ".glb")
+	return _scenes[path]
+
+static func _collect(n: Node, xf: Transform3D, acc: Array) -> void:
+	var t := xf
+	if n is Node3D: t = xf * (n as Node3D).transform
+	if n is MeshInstance3D and n.mesh: acc.append(t * n.mesh.get_aabb())
+	for c in n.get_children(): _collect(c, t, acc)
+
+static func kbounds(path: String) -> AABB:
+	if not _bounds.has(path):
+		var s := kscene(path).instantiate()
+		var acc := []; _collect(s, Transform3D(), acc)
+		var a: AABB = acc[0]
+		for b in acc: a = a.merge(b)
+		s.free()
+		_bounds[path] = a
+	return _bounds[path]
+
+## Kenney-Modell, auf Länge/Breite skaliert (größte waagerechte Kante = size), mittig, Boden y=0.
+## yaw dreht das Modell (Kenney-Fahrzeuge schauen nach +Z → PI, damit vorne = -Z wie im Spiel).
+static func kmodel(path: String, size: float, yaw := 0.0) -> Node3D:
+	var a := kbounds(path)
+	var s := size / maxf(a.size.x, a.size.z)
+	var root := Node3D.new()
+	var m := kscene(path).instantiate() as Node3D
+	m.scale = Vector3.ONE * s
+	m.position = -Vector3(a.position.x + a.size.x / 2, a.position.y, a.position.z + a.size.z / 2) * s
+	var piv := Node3D.new(); piv.rotation.y = yaw
+	piv.add_child(m); root.add_child(piv)
+	return root
+
+## Erstes Mesh eines Kenney-Modells (für MultiMesh, z. B. Bäume) + Skalierung auf Zielhöhe.
+static func kmesh(path: String) -> Mesh:
+	var key := "km" + path
+	if _meshes.has(key): return _meshes[key]
+	var s := kscene(path).instantiate()
+	var found: Mesh = null
+	var st := [s]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n is MeshInstance3D and found == null: found = n.mesh
+		st.append_array(n.get_children())
+	s.free()
+	_meshes[key] = found
+	return found
+
+static func race_model(cls: String, livery: int) -> Node3D:
+	match cls:
+		"kart": return kmodel("car-kit/" + KART[livery % KART.size()], 2.2, PI)
+		"formula": return kmodel("racing-kit/" + FORMULA[livery % FORMULA.size()], 4.8, PI)
+		"gt": return kmodel("car-kit/race", 4.7, PI)
+	return kmodel("car-kit/race-future", 4.9, PI)
+
+static func vehicle_model(kind: String, seed: int) -> Node3D:
+	match kind:
+		"van": return kmodel("car-kit/" + ["van", "delivery"][seed % 2], 5.2, PI)
+		"truck": return kmodel("car-kit/truck", 7.5, PI)
+		"transporter":
+			var t := kmodel("car-kit/truck-flat", 8.5, PI)
+			var rc := kmodel("car-kit/race", 4.2, PI); rc.position = Vector3(0, 1.45, 1.2); t.add_child(rc)
+			return t
+	return kmodel("car-kit/" + CIVIL[seed % CIVIL.size()], 4.5, PI)
+
+static func livery_index(c1: String) -> int:
+	return maxi(0, LIVERY.find(Color.from_string(c1, LIVERY[0])))

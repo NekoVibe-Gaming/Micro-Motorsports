@@ -156,7 +156,8 @@ func _city(c: Dictionary) -> void:
 				_house(hp, rot, sd2)
 
 func _house(p: Vector3, rot: float, sd: int) -> void:
-	Art.mesh_node(self, Art.house(sd), p, rot)
+	var h := Art.kmodel("city-kit-suburban/building-type-" + Art.HOUSES[sd % Art.HOUSES.size()], 11.0)
+	h.position = p; h.rotation.y = rot; add_child(h)
 	Roads.blockers.append({"c": Vector2(p.x, p.z), "h": Vector2(5.5, 4.8), "r": -rot, "id": "house"})
 
 func _rb(a: Vector3, b: Vector3, q) -> void:
@@ -233,7 +234,8 @@ func _ground() -> void:
 func _trees_plant() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	var noise := FastNoiseLite.new(); noise.seed = 3; noise.frequency = 0.006
-	var per := [[], [], [], []]
+	const TREES := ["tree_default", "tree_pineTallA", "tree_oak", "tree_detailed", "plant_bushLarge", "tree_fat", "tree_pineRoundC"]
+	var per := [[], [], [], [], [], [], []]
 	for i in 9000:
 		var p := Vector3(rng.randf_range(-1300, 1300), 0, rng.randf_range(-1300, 1300))
 		var n := noise.get_noise_2d(p.x, p.z)
@@ -242,16 +244,16 @@ func _trees_plant() -> void:
 		var city := false
 		for c in CITIES: if p.distance_to(c.c) < 150 * c.s: city = true
 		if city: continue
-		var v := 1 if n > 0.35 else (0 if rng.randf() < 0.6 else (2 if rng.randf() < 0.5 else 3))
-		per[v].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), p))
-	for v in 4:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.tree(v); mm.instance_count = per[v].size()
+		var v: int = (1 if rng.randf() < 0.6 else 6) if n > 0.35 else [0, 2, 3, 4, 5][rng.randi() % 5]
+		per[v].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(4.5, 7.5)), p))
+	for v in TREES.size():
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.kmesh("nature-kit/" + TREES[v]); mm.instance_count = per[v].size()
 		for i in per[v].size():
 			mm.set_instance_transform(i, per[v][i])
 			var b := Vector2i(floori(per[v][i].origin.x / 20.0), floori(per[v][i].origin.z / 20.0))
 			if not _trees.has(b): _trees[b] = []
 			_trees[b].append([mm, i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = Art.vmat(); add_child(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
 		_tree_mm.append(mm)
 
 ## Bäume auf Straßen und Bauflächen ausblenden.
