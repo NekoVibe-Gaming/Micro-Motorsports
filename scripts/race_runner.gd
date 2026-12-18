@@ -215,4 +215,4 @@ static func _make_smoke() -> GPUParticles3D:
 
 func info() -> Dictionary:
 	return {"name": setup.car_name, "kmh": v * 3.6 * (2.0 if setup.car_class == "kart" else 1.6), "lap": clampi(lap, 1, track.laps), "laps": track.laps, "time": lap_t, "best": best,
-		"track": track.title, "record": track.record, "pos": place_pos(), "of": track.runners.size()}
+		"track": track.title, "record": track.record, "pos": place_pos(), "of": maxi(track.runners.size(), place_pos())}

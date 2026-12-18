@@ -24,8 +24,8 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	v += Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
+	if follow != null and not is_instance_valid(follow): follow_target(null)
 	if v.length() > 0.1 and follow: follow_target(null)
-	if follow and not is_instance_valid(follow): follow_target(null)
 	if follow:
 		global_position = global_position.lerp(Vector3(follow.global_position.x, 0, follow.global_position.z), minf(1.0, dt * 4.0))
 	translate(Vector3(v.x, 0, v.y) * pan_speed * dt * zoom / 30.0)

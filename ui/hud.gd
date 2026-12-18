@@ -221,9 +221,14 @@ func _tracks_update() -> void:
 		l.text = "%s · %s\n%d im Fahrerlager · %d Fans · Rekord %s%s" % [t.title, st, ours, t.fans.size(), rec, last]
 
 func _follow_update() -> void:
+	if main.rig.follow == null or not is_instance_valid(main.rig.follow):
+		_follow.visible = false
+		return
 	var f: Node3D = main.rig.follow
-	_follow.visible = f != null and is_instance_valid(f)
-	if not _follow.visible: return
+	if f is RaceRunner and (f as RaceRunner)._leaving: # Rennen vorbei → Kamera frei
+		main.rig.follow_target(null); _follow.visible = false
+		return
+	_follow.visible = true
 	if f.has_method("info"):
 		var i: Dictionary = f.info()
 		_follow_l.text = "Kamera: %s · %s\nP%d/%d   %d km/h   Runde %d/%d\nZeit %s   Beste %s\nRekord %s\n[Esc] Kamera lösen" % [i.name, i.track, i.pos, i.of, i.kmh, i.lap, i.laps,
