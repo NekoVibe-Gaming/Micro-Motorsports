@@ -7,7 +7,6 @@ var sfx := {}
 var music := AudioStreamPlayer.new()
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
-var _tier := 1
 var _thread := Thread.new()
 ## 0.9.1: Motorengeräusch – eine Schleife (Bus "Engine"), Lautstärke nach Fahrzeugen nahe dem Kamera-Blickpunkt, Tonhöhe nach Tempo.
 var engine := AudioStreamPlayer.new()
@@ -27,14 +26,9 @@ func _ready() -> void:
 		"error": _wav(_tone([[196.0, 0.0], [185.0, 0.08]], 0.22, 0.1, 0.3, true)),
 		"unlock": _wav(_tone([[523.3, 0.0], [659.3, 0.1], [784.0, 0.2], [1046.5, 0.3]], 1.0, 0.35, 0.3)),
 		"cheer": _wav(_cheer())}
-	OrderManager.delivered.connect(func(o): play("cash" if o.to.kind == "city" else "deliver"))
-	TrafficSim.network_changed.connect(func(): play("build"))
-	EventManager.race_finished.connect(func(_r): play("cheer"))
-	Progress.region_unlocked.connect(func(_id): play("unlock"))
-	Progress.changed.connect(func():
-		if Progress.tier > _tier: play("unlock")
-		_tier = Progress.tier)
-	_tier = Progress.tier
+	Company.notify.connect(func(_t, k): play({"cash": "cash", "ok": "deliver", "err": "error", "tier": "unlock"}.get(k, "click")))
+	Roads.changed.connect(func(): play("build"))
+	Company.race_done.connect(func(_r): play("cheer"))
 	_thread.start(_music)
 
 func _process(_dt: float) -> void:
@@ -52,7 +46,7 @@ func _update_engine() -> void:
 		var hit = Plane.PLANE_XZ.intersects_ray(cam.global_position, -cam.global_basis.z)
 		var c: Vector3 = hit if hit != null else cam.global_position
 		var r2 := pow(clampf(cam.global_position.distance_to(c) * 0.6, 15.0, 60.0), 2)
-		for v in Fleet.vehicles:
+		for v in Traffic.vehicles:
 			if is_instance_valid(v) and Vector2(v.position.x - c.x, v.position.z - c.z).length_squared() < r2: engine_near += 1
 	var target := -60.0 if engine_near == 0 else linear_to_db(clampf(0.25 + engine_near / 16.0, 0.25, 1.0) * 0.55)
 	engine.volume_db = lerpf(engine.volume_db, target, 0.3)

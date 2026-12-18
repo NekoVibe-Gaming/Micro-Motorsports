@@ -68,7 +68,7 @@ func apply() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-	TranslationServer.set_locale(lang if lang != "" else ("de" if OS.get_locale_language() == "de" or DisplayServer.get_name() == "headless" else "en")) # headless (Tests): Quelltexte
+	TranslationServer.set_locale(lang if lang != "" else "de") # 0.11: EN-Texte noch nicht auf den Neubau aktualisiert
 	var sc := get_tree().current_scene
 	var sun := sc.get_node_or_null("Sun") as DirectionalLight3D if sc else null
 	if sun: sun.shadow_enabled = shadows

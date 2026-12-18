@@ -57,10 +57,10 @@ func _process(dt: float) -> void:
 	_sun.light_color = _sun.light_color.lerp(Color(0.84, 0.82, 0.92).lerp(Color(1.0, 0.95, 0.86), dl), w)
 	var sky := NIGHT_SKY.lerp(_base_sky.lerp(GREY_SKY, 1.0 - dim), dl)
 	_env.background_color = _env.background_color.lerp(sky, w)
-	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, lerpf(0.55, 0.3, dl), w)
+	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, lerpf(0.4, 0.75, dl) * lerpf(1.0, dim, 0.5), w)
+	_env.background_energy_multiplier = lerpf(0.3, 1.0, dl) * lerpf(1.0, dim, 0.6)
 	_env.ambient_light_color = Color(0.86, 0.87, 0.92).lerp(Color(0.62, 0.64, 0.80), 1.0 - dl)
-	_env.fog_enabled = kind == "fog"
-	_env.fog_light_color = sky; _env.fog_light_energy = 0.6; _env.fog_density = 0.0025
+	_env.fog_light_color = sky; _env.fog_light_energy = 0.8; _env.fog_density = 0.0016 if kind == "fog" else 0.0005
 	_rain.emitting = kind == "rain"
 	var cam := get_viewport().get_camera_3d()
 	if cam: _rain.global_position = Vector3(cam.global_position.x, 0, cam.global_position.z) + Vector3(0, 25, 0) - cam.global_basis.z * 20.0 * Vector3(1, 0, 1)

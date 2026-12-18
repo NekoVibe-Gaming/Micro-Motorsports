@@ -18,12 +18,8 @@ func _ready() -> void:
 		var r = _s.call("steamInitEx", true, app_id) if _s.has_method("steamInitEx") else _s.call("steamInit")
 		active = (r is Dictionary and int(r.get("status", 1)) == 0) or r == true
 		if not active: push_warning("Steam init fehlgeschlagen: %s" % [r])
-	Progress.changed.connect(func():
-		for t in range(2, Progress.tier + 1): unlock("TIER_%d" % t))
-	Progress.region_unlocked.connect(func(id): unlock("REGION_%s" % id))
-	EventManager.race_finished.connect(func(_r): unlock("FIRST_RACE"))
-	EventManager.week_finished.connect(func(_w):
-		if EventManager.season > 1: unlock("FIRST_SEASON"))
+	Company.tier_up.connect(func(t): unlock("TIER_%d" % t))
+	Company.race_done.connect(func(ev): if ev.has("pos"): unlock("FIRST_RACE"))
 	SaveSystem.saved.connect(cloud_push)
 	cloud_pull()
 

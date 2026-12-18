@@ -2,14 +2,14 @@ extends Node3D
 ## WASD/Pfeile = Pan, Q/E oder Mitteltaste ziehen = Drehen, Mausrad = Zoom (weich). Tilt-Shift via DOF.
 @export var pan_speed := 30.0
 @onready var cam: Camera3D = $Camera3D
-var zoom := 60.0
-var _zoom_target := 60.0
+var zoom := 140.0
+var _zoom_target := 140.0
 var _drag := false
 
 func _ready() -> void:
-	cam.fov = 40.0
+	cam.fov = 40.0; cam.far = 3000.0
 	var a := CameraAttributesPractical.new()
-	a.dof_blur_far_enabled = true; a.dof_blur_near_enabled = true; a.dof_blur_amount = 0.025
+	a.dof_blur_far_enabled = true; a.dof_blur_near_enabled = false; a.dof_blur_amount = 0.012
 	cam.attributes = a
 	_apply()
 
@@ -24,18 +24,18 @@ func _process(dt: float) -> void:
 
 func _apply() -> void:
 	# Nah = flacher Blick, fern = steiler (Diorama-Gefühl)
-	var pitch := lerpf(0.55, 1.0, clampf((zoom - 12.0) / 120.0, 0.0, 1.0))
+	var pitch := lerpf(0.5, 1.15, clampf((zoom - 14.0) / 300.0, 0.0, 1.0))
 	cam.position = Vector3(0, zoom * pitch * 1.2, zoom * 1.1)
 	cam.look_at(global_position)
 	var d := cam.position.length()
 	var a := cam.attributes as CameraAttributesPractical
-	a.dof_blur_far_distance = d * 1.8; a.dof_blur_far_transition = d * 0.6
+	a.dof_blur_far_distance = d * 2.2; a.dof_blur_far_transition = d * 0.8
 	a.dof_blur_near_distance = d * 0.55; a.dof_blur_near_transition = d * 0.3
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom_target = maxf(12.0, _zoom_target * 0.88)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(200.0, _zoom_target * 1.12)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom_target = maxf(14.0, _zoom_target * 0.88)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_target = minf(520.0, _zoom_target * 1.12)
 	elif e is InputEventMouseMotion and _drag:
 		rotate_y(-e.relative.x * 0.006)
