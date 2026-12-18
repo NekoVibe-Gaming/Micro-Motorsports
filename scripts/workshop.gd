@@ -59,10 +59,10 @@ func _process(dt: float) -> void:
 	_order_if_needed()
 	match state:
 		"home":
+			# Verschlissen + Kisten da → warten; nur defekt blockiert (sonst fährt es mit Leistungsverlust)
 			var worn := car.worn_slots(0.35)
-			if not worn.is_empty():
-				if stock > 0: _start_service(worn)
-				else: set_icon("TEILE FEHLEN", Color(1, 0.55, 0.3)); return
+			if not worn.is_empty() and stock > 0: _start_service(worn)
+			elif car.worn_slots(0.95).size() > 0: set_icon("TEILE FEHLEN", Color(1, 0.55, 0.3))
 			else: _try_dispatch(dt)
 		"service":
 			_svc += dt

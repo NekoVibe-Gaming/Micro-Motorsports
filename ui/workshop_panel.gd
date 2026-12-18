@@ -20,7 +20,7 @@ func _ready() -> void:
 	env.background_color = Color(0.97, 0.9, 0.8); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.9, 0.88, 0.92); env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; we.environment = env; vp.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, -30, 0); sun.light_color = Color(1, 0.92, 0.8); sun.shadow_enabled = true; vp.add_child(sun)
-	var cam := Camera3D.new(); cam.position = Vector3(0, 1.9, 3.2); cam.fov = 38; vp.add_child(cam); cam.look_at(Vector3(0, 0.35, 0))
+	var cam := Camera3D.new(); cam.position = Vector3(0, 2.3, 4.4); cam.fov = 34; vp.add_child(cam); cam.look_at(Vector3(0, 0.3, 0))
 	var k := Kit.new(); k.cyl(Vector3(0, -0.05, 0), 1.6, 0.05, Color(0.78, 0.77, 0.75), 40)
 	_pivot = Node3D.new(); vp.add_child(_pivot)
 	var plate := Node3D.new(); vp.add_child(plate); Art.mesh_node(plate, k.commit())
@@ -74,7 +74,7 @@ func _refresh() -> void:
 			var locked: bool = EconomyManager.fame < p.unlock_fame
 			var installed: bool = cur == p
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			if installed: b.text = "Eingebaut:\n" + p.display_name
+			if installed: b.text = "Eingebaut:\n" + p.display_name; b.add_theme_color_override("font_disabled_color", Color(0.15, 0.55, 0.25))
 			elif locked: b.text = "%s\nab Ruhm %d" % [p.display_name, p.unlock_fame]
 			else: b.text = "%s\n$%d" % [p.display_name, p.cost]
 			b.disabled = installed or locked or not home

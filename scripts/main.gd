@@ -14,14 +14,16 @@ func _ready() -> void:
 	world = World.new(); add_child(world)
 	var town := Town.new(); town.rect = Rect2i(2, 2, 15, 12); add_child(town); town.place()
 	world.lake(Rect2i(19, 27, 8, 7))
+	world.hill(Rect2i(42, 2, 12, 9), 3)
+	world.hill(Rect2i(1, 34, 9, 6), 5)
 	var save := SaveSystem.pending; SaveSystem.pending = {}
 	if save.is_empty():
 		create_site("workshop", Rect2i(22, 7, 3, 2), Vector2i(1, 2))
 		create_site("depot", Rect2i(5, 28, 3, 3), Vector2i(3, 1))
-		create_site("sprint", Rect2i(34, 22, 16, 9), Vector2i(2, -1))
+		create_site("sprint", Rect2i(34, 21, 18, 10), Vector2i(2, -1))
 	else: _apply_save(save)
 	world.build(sun, we)
-	rig.position = Vector3(8, 0, 10)
+	rig.position = Vector3(4, 0, 4); rig.zoom = 120.0; rig._zoom_target = 120.0
 	tool = BuildTool.new(); tool.camera = rig.get_node("Camera3D"); add_child(tool)
 	tool.place_site.connect(func(k, r, e): create_site(k, r, e))
 	tool.clicked.connect(_on_click)

@@ -32,3 +32,12 @@ Transport (Kart → Pickup + Anhänger, Rennwagen → Renntransporter), Fans 3 j
   Garage mit sichtbaren Wagen (Teile ein-/ausbauen, Werte, Kauf/Verkauf), Fahrer (Akademie), Rennkalender, Anmeldung Fahrer+Wagen, Rennsim nach Werten.
 - **Grafik**: Kenney-Kits (CC0, assets/kenney: Car, Racing, City Suburban/Industrial/Roads, Nature) + prozedurale Garagen/Strecken.
 - Tests: `godot --headless -s tools/run.gd -- core_test`. Screenshots: `xvfb-run godot -s tools/run.gd -- shot_world /tmp/w`.
+
+## 0.13 Neubau Konzept v2 (Raster + Tuning-Kern)
+- **Raster/Routing**: `autoload/grid_manager.gd` (Vector2i-Raster, Straßen/Flächen/Deko), `autoload/path_manager.gd` (AStarGrid2D, Stau-Gewichte, Reservierung je Zelle/Richtung, Kreuzung exklusiv).
+- **Tuning**: `scripts/data/car_part_data.gd` (Resource, 12 Teile in `data/parts/*.tres`), `car_setup.gd` (Teile + Verschleiß), `scripts/customizable_car.gd` (Marker3D-Mounts, Teile-Meshes live).
+- **Gebäude**: `workshop.gd` (Kart, Kisten, Wartung, Teamtransporter), `parts_depot.gd` (Lkw-Lieferung), `race_track.gd` (Layout, Kalender, Rennen, Rekorde, Tickets), `town.gd` (Zuschauer, Stadtverkehr).
+- **Rennen**: `race_runner.gd` (Kurvenlimit aus Grip, Drift-Eindrehen, Rauch, Reifenspuren, Rundenzeiten). Follow-Cam per Klick (`camera_rig.gd`).
+- **Optik**: `scripts/props.gd` (Garage, Lager, Tribüne, Boxen, Portal, Reifenstapel), `scripts/world.gd` (Diorama-Platte, Teich, Terrassen-Hügel, Felder, Waldgruppen).
+- Tasten: R Straße (links ziehen, rechts löschen), X Abriss, T Gebäude drehen, G Werkstatt, Leertaste/1–3 Tempo, F5/F9 Speichern/Laden, Esc Kamera lösen.
+- Test: `godot --headless -s tools/run.gd -- core_test`. Screenshots: `xvfb-run godot -s tools/run.gd -- shot /tmp/s`.

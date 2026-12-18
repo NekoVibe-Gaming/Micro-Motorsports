@@ -7,7 +7,7 @@ signal place_site(kind: String, rect: Rect2i, entrance: Vector2i)
 const SITES := {
 	"workshop": {"size": Vector2i(3, 2), "cost": 2500, "fame": 20, "name": "Werkstatt"},
 	"depot": {"size": Vector2i(3, 3), "cost": 1500, "fame": 10, "name": "Teile-Depot"},
-	"sprint": {"size": Vector2i(16, 9), "cost": 4500, "fame": 35, "name": "Sprint-Strecke"},
+	"sprint": {"size": Vector2i(18, 10), "cost": 4500, "fame": 35, "name": "Sprint-Strecke"},
 	"drift": {"size": Vector2i(13, 13), "cost": 8000, "fame": 60, "name": "Drift-Pass"},
 }
 @export var camera: Camera3D

@@ -113,12 +113,20 @@ func _render() -> void:
 			k.ribbon(seg, hw, hw + 0.7, 0.08, Art.PAL.kerb_r, Art.PAL.line, 1.0)
 			seg = PackedVector3Array()
 		elif not on: seg = PackedVector3Array()
-	# Kiesbetten außen an engen Kurven
-	for i in pts.size():
-		if absf(curv[i]) > 0.06 and i % 2 == 0:
-			var d := (pts[(i + 1) % pts.size()] - pts[i]).normalized()
-			var out := d.cross(Vector3.UP) * (1.0 if curv[i] > 0 else -1.0) * -1.0
-			k.box(pts[i] + out * (hw + 2.6) + Vector3(0, 0.0, 0), Vector3(2.6, 0.06, 2.6), Art.PAL.sand)
+	# Kiesbetten außen an engen Kurven (durchgehende Bänder)
+	var gseg := PackedVector3Array(); var gs := 0.0
+	for i in pts.size() + 1:
+		var c := curv[i % pts.size()]
+		var on := absf(c) > 0.05
+		var sg := signf(c)
+		if on and (gseg.is_empty() or sg == gs):
+			gseg.append(pts[i % pts.size()]); gs = sg
+			continue
+		if gseg.size() > 3:
+			if gs > 0: k.ribbon(gseg, hw + 0.75, hw + 3.6, 0.04, Art.PAL.sand)
+			else: k.ribbon(gseg, -hw - 3.6, -hw - 0.75, 0.04, Art.PAL.sand)
+		gseg = PackedVector3Array()
+		if on: gseg.append(pts[i % pts.size()]); gs = sg
 	# Start/Ziel: Schachbrett
 	var d0 := (pts[1] - pts[0]).normalized(); var r0 := d0.cross(Vector3.UP)
 	for i in 10:
@@ -134,8 +142,8 @@ func _props() -> void:
 	var out := r0 if r0.dot(pts[0]) > 0 else -r0 # außen = weg vom Mittelpunkt
 	var hw := WIDTH * 0.5
 	# Tribüne außen an der Start-Geraden, Blick zur Strecke
-	var gs_yaw := atan2(-out.x, -out.z)
-	Art.mesh_node(self, Props.grandstand(14.0, rect.position.x), pts[0] + out * (hw + 5.6) - d0 * 2.0, gs_yaw)
+	var gs_yaw := atan2(out.x, out.z)
+	Art.mesh_node(self, Props.grandstand(14.0, rect.position.x), pts[0] + out * (hw + 6.8) - d0 * 2.0, gs_yaw)
 	Art.mesh_node(self, Props.gantry(WIDTH + 1.4), pts[0], yaw + PI * 0.5)
 	Art.mesh_node(self, Props.barrier(10.0), pts[0] + out * (hw + 2.6) + d0 * 11.0, yaw + PI * 0.5)
 	Art.mesh_node(self, Props.barrier(10.0), pts[0] + out * (hw + 2.6) - d0 * 14.0, yaw + PI * 0.5)
@@ -157,8 +165,8 @@ func _props() -> void:
 	for j in pts.size():
 		if absf(curv[j]) < 0.07 or j - last < 10: continue
 		last = j
-		var dj := (pts[(j + 1) % pts.size()] - pts[j]).normalized(); var oj := dj.cross(Vector3.UP) * (-1.0 if curv[j] > 0 else 1.0)
-		for t in 3: Art.mesh_node(self, Props.tires(2), pts[j] + oj * (hw + 4.6) + dj * (t - 1) * 0.8)
+		var dj := (pts[(j + 1) % pts.size()] - pts[j]).normalized(); var oj := dj.cross(Vector3.UP) * (1.0 if curv[j] > 0 else -1.0)
+		for t in 3: Art.mesh_node(self, Props.tires(2), pts[j] + oj * (hw + 4.3) + dj * (t - 1) * 0.8)
 
 func _dist_to_track(p: Vector3) -> float:
 	var best := INF

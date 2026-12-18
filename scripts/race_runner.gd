@@ -46,9 +46,11 @@ func _build_limits() -> void:
 
 func _process(dt: float) -> void:
 	dt *= GameClock.speed
-	if dt == 0.0 or not go or finished: return
+	if dt == 0.0 or not go: return
 	var i := int(fposmod(s, track.length) / track.ds) % _lim.size()
-	var target := _lim[i]
+	var target := _lim[i] if not finished else minf(_lim[i], 5.0) # Auslaufrunde
+	if finished:
+		v = move_toward(v, target, BRAKE * dt); s += v * dt; _place(dt); return
 	v = move_toward(v, target, (_st.acceleration if v < target else BRAKE * 1.4) * dt)
 	var prev := s
 	s += v * dt
@@ -58,7 +60,7 @@ func _process(dt: float) -> void:
 			if lap > 0:
 				last = lap_t; best = minf(best, lap_t); track.lap_done(self, lap_t)
 			lap += 1; lap_t = 0.0
-			if lap > track.laps: finished = true; v = 0.0
+			if lap > track.laps: finished = true
 	_place(dt)
 
 func _place(dt: float) -> void:

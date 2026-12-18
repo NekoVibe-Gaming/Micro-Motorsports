@@ -6,6 +6,7 @@ const BORDER := 6.0
 func build(sun: DirectionalLight3D, env_node: WorldEnvironment) -> void:
 	_env(sun, env_node)
 	_ground()
+	_fields()
 	_scatter()
 
 func _env(sun: DirectionalLight3D, we: WorldEnvironment) -> void:
@@ -47,6 +48,38 @@ func _ground() -> void:
 		e.box(Vector3(0, l[1] + h * 0.5, 0), Vector3(sz.x - 0.02, h, sz.y - 0.02), l[2])
 	Art.mesh_node(self, e.commit())
 
+## Felder (Reihen) und Feldwege als Deko; Felder weichen Straßen wie Bäume.
+func _fields() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	var cols := [Color(0.86, 0.74, 0.36), Color(0.62, 0.74, 0.3), Color(0.74, 0.56, 0.36)]
+	for f in 7:
+		var sz := Vector2i(rng.randi_range(3, 5), rng.randi_range(2, 4))
+		var at := Vector2i(rng.randi_range(2, GridManager.SIZE.x - 7), rng.randi_range(2, GridManager.SIZE.y - 6))
+		var ok := true
+		for x in range(at.x - 1, at.x + sz.x + 1):
+			for y in range(at.y - 1, at.y + sz.y + 1):
+				var c := Vector2i(x, y)
+				if GridManager.blocked.has(c) or GridManager.roads.has(c) or GridManager.deco.has(c) or _near_entrance(c): ok = false
+		if not ok: continue
+		var col: Color = cols[f % 3]
+		var mesh := _field_mesh(col, f % 2 == 0)
+		for x in sz.x:
+			for y in sz.y:
+				var c := at + Vector2i(x, y)
+				var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = Art.vmat(); mi.position = GridManager.to_world(c)
+				add_child(mi); GridManager.add_deco(c, mi)
+
+func _field_mesh(col: Color, rows_x: bool) -> ArrayMesh:
+	var key := "field%s%s" % [col.to_html(), rows_x]
+	if Art._meshes.has(key): return Art._meshes[key]
+	var k := Kit.new(); var s := GridManager.CELL
+	k.box(Vector3(0, 0.02, 0), Vector3(s, 0.04, s), col.darkened(0.25))
+	for i in 5:
+		var o := -s / 2 + (i + 0.5) * s / 5
+		k.box(Vector3(o if rows_x else 0, 0.1, 0 if rows_x else o), Vector3(0.45, 0.18, s - 0.1) if rows_x else Vector3(s - 0.1, 0.18, 0.45), col)
+	var m := k.commit(); Art._meshes[key] = m
+	return m
+
 ## Bäume in Gruppen (Rauschen), Büsche, Felsen, Blumen – nur auf freien Zellen, weichen beim Straßenbau.
 func _scatter() -> void:
 	var n := FastNoiseLite.new(); n.seed = 4; n.frequency = 0.09
@@ -59,10 +92,10 @@ func _scatter() -> void:
 			var v := n.get_noise_2d(x, y)
 			var edge := x < 2 or y < 2 or x >= GridManager.SIZE.x - 2 or y >= GridManager.SIZE.y - 2
 			var p := 0.0
-			if v > 0.35: p = 0.7
-			elif v > 0.22: p = 0.22
+			if v > 0.32: p = 0.9
+			elif v > 0.2: p = 0.35
 			elif edge: p = 0.3
-			else: p = 0.012
+			else: p = 0.006
 			var r := rng.randf()
 			var node: Node3D = null
 			if r < p:
@@ -76,6 +109,37 @@ func _scatter() -> void:
 			node.rotation.y = rng.randf() * TAU
 			add_child(node)
 			GridManager.add_deco(c, node)
+
+## Terrassen-Hügel (Ellipse, 3 Stufen): blockiert, Wiese oben, Erdkanten, Bäume.
+func hill(r: Rect2i, seed := 1) -> void:
+	var a := GridManager.to_world(r.position); var b := GridManager.to_world(r.end - Vector2i.ONE)
+	var c := (a + b) * 0.5
+	var rad := Vector2(r.size) * GridManager.CELL * 0.5
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			var p := GridManager.to_world(Vector2i(x, y))
+			if Vector2((p.x - c.x) / (rad.x + 1.5), (p.z - c.z) / (rad.y + 1.5)).length() <= 1.0:
+				GridManager.blocked[Vector2i(x, y)] = self
+				if GridManager.deco.has(Vector2i(x, y)): GridManager.deco[Vector2i(x, y)].queue_free(); GridManager.deco.erase(Vector2i(x, y))
+	var k := Kit.new(); var n := 36
+	var rng := RandomNumberGenerator.new(); rng.seed = seed
+	var jit: Array[float] = []
+	for i in n: jit.append(rng.randf_range(0.9, 1.06))
+	for l in 3:
+		var s := 1.0 - l * 0.26; var y0 := l * 2.2; var y1 := y0 + 2.2
+		var grass: Color = Art.PAL.grass.lightened(0.04 * l)
+		for i in n:
+			var t0 := TAU * i / n; var t1 := TAU * (i + 1) / n
+			var e0 := Vector3(cos(t0) * rad.x, 0, sin(t0) * rad.y) * s * jit[i]; var e1 := Vector3(cos(t1) * rad.x, 0, sin(t1) * rad.y) * s * jit[(i + 1) % n]
+			k.tri_up(c + Vector3(0, y1, 0), c + e1 + Vector3(0, y1, 0), c + e0 + Vector3(0, y1, 0), grass)
+			k.wall(c + e0, c + e1, y0, y1, Color(0.66, 0.5, 0.34).darkened(0.06 * l), (e0 + e1).normalized())
+	Art.mesh_node(self, k.commit())
+	for i in 14:
+		var t := rng.randf() * TAU; var rr := sqrt(rng.randf()) * 0.85
+		var lvl := 0 if rr > 0.74 else (1 if rr > 0.48 else 2)
+		var p := c + Vector3(cos(t) * rad.x, 0, sin(t) * rad.y) * rr * (1.0 - lvl * 0.26 if lvl > 0 else 0.95) + Vector3(0, (lvl + 1) * 2.2, 0)
+		var m := Art.kmodel("nature-kit/" + ["tree_cone", "tree_cone_dark", "rock_largeB", "tree_default"][i % 4], rng.randf_range(2.4, 4.0))
+		m.position = p; add_child(m)
 
 ## Teich (Ellipse) auf Zellbereich: blockiert, Sandufer + Wasser-Shader.
 func lake(r: Rect2i) -> void:

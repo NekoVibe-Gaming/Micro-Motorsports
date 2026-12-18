@@ -80,7 +80,7 @@ func _ready() -> void:
 	_feed = VBoxContainer.new(); _feed.set_anchors_preset(Control.PRESET_CENTER_TOP); _feed.position = Vector2(-200, 18); _feed.custom_minimum_size.x = 400
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_feed)
 	# Follow-Cam unten links
-	_follow = _panel_at(root, Control.PRESET_BOTTOM_LEFT, Vector2(16, -16)); _follow.visible = false
+	_follow = _panel_at(root, Control.PRESET_BOTTOM_LEFT, Vector2(16, -100)); _follow.visible = false
 	_follow_l = Label.new(); _follow_l.add_theme_font_size_override("font_size", 18); _follow.add_child(_follow_l)
 	EconomyManager.money_changed.connect(func(_m, _d): _refresh_top())
 	EconomyManager.fame_changed.connect(func(_f): _refresh_top(); _refresh_tools())
