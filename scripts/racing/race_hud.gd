@@ -10,6 +10,7 @@ var _board: Label
 var _center: Label
 var _results: PanelContainer
 var _results_text: Label
+var _slip: Label
 ## Vom Spiel gesetzt, sobald der Spieler im Ziel ist (Preisgeld P1–6).
 var prize: int = 0
 
@@ -24,10 +25,17 @@ func _ready() -> void:
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_center)
 	var hint := _make_label(16)
-	hint.text = "← → Spur wechseln · ↓ bremsen"
+	hint.text = "← → ausscheren · ↓ bremsen · C Ego-Kamera"
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position += Vector2(28, -48)
 	add_child(hint)
+	_slip = _make_label(22)
+	_slip.text = "WINDSCHATTEN"
+	_slip.modulate = Color(0.55, 0.85, 1.0)
+	_slip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_slip.position += Vector2(-70, -110)
+	_slip.visible = false
+	add_child(_slip)
 	_results = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.99, 0.96, 0.9, 0.95)
@@ -69,6 +77,7 @@ func bind(t: TrackController, p: RacerMovement) -> void:
 
 
 func _process(_delta: float) -> void:
+	_slip.visible = player != null and player.slipstream > 0.3
 	if track and not track.running and track._countdown_left > 0.0:
 		_center.text = str(ceili(track._countdown_left))
 

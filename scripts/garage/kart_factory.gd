@@ -96,6 +96,7 @@ static func build(config: Dictionary = {}) -> ModularVehicle:
 		v.tire_mounts.append(kart.find_child("Mount_TIRES_" + pos, true, false))
 	v.paint_targets.append(kart.find_child("Body", true, false))
 	v.driver_node = kart.find_child("Driver", true, false)
+	v.steering_wheel = kart.find_child("SteeringWheel", true, false)
 	for id: StringName in config.get("parts", DEFAULT_LOADOUT):
 		var p := find_part(id)
 		if p:

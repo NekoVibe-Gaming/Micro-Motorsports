@@ -1,6 +1,8 @@
 class_name RacerMovement
 extends Node3D
-## Fährt ein Fahrzeug entlang der TrackController-Mittellinie (Spline + h_offset).
+## Fährt ein Fahrzeug entlang der TrackController-Mittellinie (Spline + seitliche Position lateral_offset ±5 m).
+## KI: folgt der Ideallinie, erkennt langsamere Gegner, schert flüssig in die freie Lücke aus (Feder-Dämpfer statt
+## Spursprung), nutzt Windschatten (slipstream_boost) und verteidigt leicht ihre Linie.
 ## Authority (Host für Bots, Owner-Peer für Spieler) simuliert; alle anderen interpolieren die
 ## synchronisierten Properties. Kompatibel mit MultiplayerSynchronizer (siehe create_synchronizer()).
 
@@ -26,12 +28,20 @@ const SYNC_PROPS: PackedStringArray = ["track_progress", "lane_offset", "current
 @export_group("KI / Überholen")
 ## 0..1: Zufallsstreuung der KI-Pace (0.97 = 3 % langsamer).
 @export_range(0.8, 1.05, 0.005) var pace: float = 1.0
-@export var lane_change_speed: float = 2.5
+## Max. Quergeschwindigkeit (m/s) und Querbeschleunigung (m/s²) beim Ausscheren.
+@export var lateral_max_speed: float = 3.2
+@export var lateral_accel: float = 7.0
 @export var look_ahead: float = 14.0
 @export var follow_gap: float = 2.6
-@export var overtake_check: float = 9.0
+@export var overtake_check: float = 12.0
 @export var car_width: float = 1.5
-@export var slipstream_bonus: float = 0.04
+## Windschatten: bis zu +slipstream_boost Top-Speed direkt hinter einem Gegner (abnehmend bis slipstream_range).
+@export var slipstream_boost: float = 0.09
+@export var slipstream_range: float = 16.0
+@export var slipstream_width: float = 1.3
+## 0..1: wie stark die KI auf Geraden zur Seite des Angreifers zieht.
+@export_range(0.0, 1.0, 0.05) var defend_strength: float = 0.35
+## Fallback ohne Ideallinien-Daten: Anteil der Kurveninnenseite.
 @export var ideal_line_share: float = 0.55
 
 @export_group("Spieler-Eingabe")
@@ -46,13 +56,23 @@ var current_speed: float = 0.0
 var steer_angle: float = 0.0
 ## -1 = Startaufstellung hinter der Linie, 0 = Runde 1 läuft, n = n Runden fertig.
 var lap: int = -1
+## Seitliche Position in m (+ = rechts); Alias für das synchronisierte lane_offset.
+var lateral_offset: float:
+	get:
+		return lane_offset
+	set(v):
+		lane_offset = v
 
 # --- lokal ---
 var racing: bool = false
 var finished: bool = false
 var target_lane: float = 0.0
 var player_lane_input: float = 0.0
+var lateral_velocity: float = 0.0
+## 0..1: aktuelle Windschatten-Stärke (HUD/Kamera).
+var slipstream: float = 0.0
 var _overtaking: RacerMovement
+var _gap_lane: float = 0.0
 var _prev_lane: float = 0.0
 var _net_progress: float = 0.0
 
@@ -93,6 +113,8 @@ func place_on_grid(s: float, h: float) -> void:
 	_net_progress = track_progress
 	lane_offset = h
 	target_lane = h
+	lateral_velocity = 0.0
+	_overtaking = null
 	current_speed = 0.0
 	finished = false
 	racing = false
@@ -137,27 +159,16 @@ func _simulate(delta: float) -> void:
 		d += step
 	if not is_ai and Input.is_action_pressed(action_brake):
 		target = minf(target, current_speed * 0.5)
-	# Hintermann/Windschatten/Überholen
-	var ahead := track.find_ahead(self, overtake_check + current_speed * 0.4, car_width)
-	if not ahead.is_empty():
+	# Windschatten: direkt hinter einem Gegner -> höherer Top-Speed auf Geraden
+	slipstream = _slipstream_factor()
+	if slipstream > 0.0 and target >= v_max * 0.98:
+		target = v_max * (1.0 + slipstream_boost * slipstream)
+	# Auffahren verhindern (nur wer seitlich überlappt)
+	var ahead := track.find_ahead(self, follow_gap + current_speed * 0.4 + 2.0, car_width * 0.95)
+	if not ahead.is_empty() and ahead.gap < follow_gap + current_speed * 0.15:
 		var other: RacerMovement = ahead.racer
-		var gap: float = ahead.gap
-		if gap < 8.0 and target >= v_max * 0.99:  # Windschatten auf Geraden
-			target = v_max * (1.0 + slipstream_bonus)
-		if gap < follow_gap + current_speed * 0.15:
-			target = minf(target, other.current_speed)  # auffahren verhindern
-		if is_ai:
-			_try_overtake(other)
-	if _overtaking:
-		var rel := track.wrap_progress(_overtaking.track_progress - track_progress + track.length * 0.5) - track.length * 0.5
-		if rel > 0.0 and rel < 8.0 and target >= v_max * 0.99:  # Windschatten trägt beim Ausscheren
-			target = v_max * (1.0 + slipstream_bonus)
-		if rel < -3.0:
-			_overtaking.overtaken.emit(self)
-			_overtaking = null
-		elif rel > overtake_check * 1.5:
-			_overtaking = null
-	var acc := stat(&"acceleration", acceleration)
+		target = minf(target, other.current_speed * (0.97 if ahead.gap < follow_gap * 0.7 else 1.0))
+	var acc := stat(&"acceleration", acceleration) * (1.0 + slipstream * 0.4)
 	if current_speed < target:
 		current_speed = minf(target, current_speed + acc * delta)
 	else:
@@ -166,52 +177,135 @@ func _simulate(delta: float) -> void:
 	_advance(current_speed * delta)
 
 
-func _try_overtake(other: RacerMovement) -> void:
-	if _overtaking == other:
-		return
-	if max_speed() < other.max_speed() * 1.005:  # nur echte Pace-Vorteile nutzen
-		return
-	var lim := track.lane_limit()
-	for side: float in _sides_by_preference(other):
-		var lane := clampf(other.lane_offset + side * (car_width + 0.4), -lim, lim)
-		if absf(lane - other.lane_offset) < car_width * 0.9:
+func _slipstream_factor() -> float:
+	var best := 0.0
+	for o in track.racers:
+		if o == self:
 			continue
-		if track.lane_free(self, lane, 3.0, overtake_check, car_width):
-			target_lane = lane
-			_overtaking = other
-			overtake_started.emit(other, side)
-			return
+		var gap := track.rel_distance(self, o)
+		var dh := absf(o.lane_offset - lane_offset)
+		if gap > 1.2 and gap < slipstream_range and dh < slipstream_width:
+			best = maxf(best, (1.0 - gap / slipstream_range) * (1.0 - 0.6 * dh / slipstream_width))
+	return clampf(best * 1.25, 0.0, 1.0)
 
 
-## Innenseite der nächsten Kurve zuerst (kürzerer Weg), sonst Seite mit mehr Platz.
-func _sides_by_preference(other: RacerMovement) -> Array[float]:
+## Ideallinie bei s: Blender-Daten, sonst Kurveninnenseite.
+func ideal_lane(s: float) -> float:
+	var lim := track.lane_limit()
+	var h := track.ideal_offset(s)
+	if is_nan(h):
+		var k := track.curvature_at(s)
+		h = -signf(k) * clampf(absf(k) * 12.0, 0.0, 1.0) * lim * ideal_line_share
+	return clampf(h, -lim, lim)
+
+
+## KI-Linienwahl: Ideallinie -> Lücke neben langsamerem Gegner -> Windschatten -> Verteidigen.
+func _plan_line() -> void:
+	var lim := track.lane_limit()
+	var ideal := ideal_lane(track_progress + 4.0 + current_speed * 0.25)
+	var desired := ideal
+	if _overtaking:
+		var rel := track.rel_distance(self, _overtaking)
+		if rel < -3.0:
+			_overtaking.overtaken.emit(self)
+			_overtaking = null
+		elif rel > overtake_check * 1.6:
+			_overtaking = null
+		elif track.lane_free(self, _gap_lane, 1.5, rel + 2.0, car_width + 0.2):
+			desired = _gap_lane  # Lücke halten, bis vorbei
+		else:
+			_overtaking = null
+	if _overtaking == null:
+		var ahead := track.find_ahead(self, overtake_check + current_speed * 0.5, car_width + 0.5)
+		if not ahead.is_empty():
+			var other: RacerMovement = ahead.racer
+			var closing := current_speed - other.current_speed
+			if closing > 0.25 or max_speed() > other.max_speed() * 1.005 or slipstream > 0.35:
+				var gap_lane := _find_gap(other, ideal, lim)
+				if not is_nan(gap_lane):
+					_gap_lane = gap_lane
+					_overtaking = other
+					desired = gap_lane
+					overtake_started.emit(other, signf(gap_lane - other.lane_offset))
+				elif absf(track.curvature_at(track_progress + look_ahead)) < 0.02:
+					desired = other.lane_offset  # keine Lücke: im Windschatten anstellen
+		else:
+			desired = _defend(ideal, lim)
+	target_lane = clampf(desired, -lim, lim)
+
+
+## Freie Querposition neben/vor 'other' (Innenseite der nächsten Kurve bevorzugt), NAN wenn keine.
+func _find_gap(other: RacerMovement, ideal: float, lim: float) -> float:
 	var k := track.curvature_at(track_progress + look_ahead)
-	var first := -1.0
-	if absf(k) > 0.02:
-		first = -1.0 if k > 0.0 else 1.0
-	elif other.lane_offset <= 0.0:
-		first = 1.0
-	return [first, -first]
+	var inside := -signf(k) if absf(k) > 0.02 else 0.0
+	var best := NAN
+	var best_cost := INF
+	var h := -lim
+	while h <= lim + 0.01:
+		if absf(h - other.lane_offset) >= car_width + 0.35 and track.lane_free(self, h, 2.5, overtake_check, car_width + 0.25):
+			var cost := absf(h - lane_offset) * 0.5 + absf(h - ideal) * 0.2 - h * inside * 0.15
+			if cost < best_cost:
+				best_cost = cost
+				best = h
+		h += 0.5
+	return best
+
+
+## Leicht verteidigen: auf Geraden ein Stück zur Seite des nahen Angreifers ziehen.
+func _defend(ideal: float, lim: float) -> float:
+	if defend_strength <= 0.0 or absf(track.curvature_at(track_progress + look_ahead)) > 0.02:
+		return ideal
+	var behind := track.find_behind(self, 9.0)
+	if behind.is_empty():
+		return ideal
+	var att: RacerMovement = behind.racer
+	if att.current_speed < current_speed - 0.3:
+		return ideal
+	return clampf(lerpf(ideal, att.lane_offset, defend_strength), -lim, lim)
+
+
+## Nebeneinander: Querposition so begrenzen, dass sich überlappende Fahrzeuge nicht berühren.
+func _side_clamp(goal: float) -> float:
+	for o in track.racers:
+		if o == self:
+			continue
+		var rel := track.rel_distance(self, o)
+		if absf(rel) > 2.6:
+			continue
+		var min_gap := car_width + 0.15
+		if o.lane_offset >= lane_offset:  # Gegner rechts
+			goal = minf(goal, o.lane_offset - min_gap) if o.lane_offset - lane_offset < min_gap + 1.0 else goal
+		else:
+			goal = maxf(goal, o.lane_offset + min_gap) if lane_offset - o.lane_offset < min_gap + 1.0 else goal
+	return goal
 
 
 func _update_lane(delta: float) -> void:
 	var lim := track.lane_limit()
 	if not is_ai:
 		var input := Input.get_axis(action_left, action_right) if player_lane_input == 0.0 else player_lane_input
-		target_lane = clampf(lane_offset + input * lim, -lim, lim) if input != 0.0 else lane_offset
-	elif _overtaking == null:
-		# Ideallinie: Kurveninnenseite, auf Geraden Mitte; nur wenn die Spur frei ist
-		var k := track.curvature_at(track_progress + look_ahead * 0.6)
-		var ideal := clampf(-signf(k) * clampf(absf(k) * 12.0, 0.0, 1.0) * lim * ideal_line_share, -lim, lim)
-		if track.lane_free(self, ideal, 2.0, 5.0, car_width):
-			target_lane = ideal
-	target_lane = clampf(target_lane, -lim, lim)
+		target_lane = clampf(lane_offset + input * 2.5, -lim, lim) if input != 0.0 else lane_offset + lateral_velocity * 0.15
+	else:
+		_plan_line()
+	target_lane = clampf(_side_clamp(target_lane), -lim, lim)
+	# Feder-Dämpfer statt Spursprung: Quergeschwindigkeit weich auf- und abbauen, langsam = wenig Querbewegung
+	var v_lat_max := minf(lateral_max_speed * (1.4 if not is_ai else 1.0), current_speed * 0.4)
+	var want := clampf((target_lane - lane_offset) * 2.0, -v_lat_max, v_lat_max)
+	lateral_velocity = move_toward(lateral_velocity, want, lateral_accel * delta)
 	_prev_lane = lane_offset
-	lane_offset = move_toward(lane_offset, target_lane, lane_change_speed * delta)
-	var lat_v := (lane_offset - _prev_lane) / maxf(delta, 1e-4)
+	lane_offset = clampf(lane_offset + lateral_velocity * delta, -lim, lim)
+	if absf(lane_offset) >= lim:
+		lateral_velocity = 0.0
 	var k_now := track.curvature_at(track_progress)
-	# Lenkwinkel -1..1: Kurve (Links = negativ) + Spurwechsel
-	steer_angle = clampf(-k_now * 6.0 + lat_v * 0.25, -1.0, 1.0)
+	# Lenkwinkel -1..1: Kurve (Links = negativ) + Querbewegung
+	steer_angle = clampf(-k_now * 6.0 + lateral_velocity * 0.22, -1.0, 1.0)
+
+
+## 1 auf Curbs (Fahrbahnrand in Kurven), sonst 0 – für Kamera-Rütteln.
+func curb_contact() -> float:
+	if absf(lane_offset) < track.half_width - 1.4:
+		return 0.0
+	return clampf(absf(track.curvature_at(track_progress)) * 25.0, 0.0, 1.0)
 
 
 func _advance(ds: float) -> void:
@@ -240,7 +334,7 @@ func _apply_pose(delta: float) -> void:
 	var s := track_progress if is_multiplayer_authority() else _net_progress
 	var t := track.sample_transform(s, lane_offset)
 	# Fahrtrichtung inkl. Spurwechsel: kleiner Gierwinkel zur Querbewegung
-	var yaw := -atan2((target_lane - lane_offset) * 0.35, maxf(current_speed, 2.0) * 0.25)
+	var yaw := -atan2(lateral_velocity, maxf(current_speed, 2.0))
 	t.basis = t.basis * Basis(Vector3.UP, clampf(yaw, -0.35, 0.35))
 	global_transform = global_transform.interpolate_with(t, minf(1.0, delta * 20.0)) if racing else t
 	if vehicle:

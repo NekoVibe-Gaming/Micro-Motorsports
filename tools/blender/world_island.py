@@ -231,7 +231,7 @@ def build_road():
 KC = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/models/tracks/kart_test/kart_track_test_centerline.json")))
 KP = [(p[0], p[2]) for p in KC["points"]]
 # Tribünen: (Frontmitte x, z, Länge, Blickrichtung-Yaw in Blender: 0 = Godot +Z, pi = -Z, -pi/2 = -X)
-STANDS = [(-14.0, 23.6, 16.0, math.pi), (8.0, 11.0, 14.0, 0.0), (39.2, -6.0, 14.0, -math.pi / 2)]
+STANDS = [(-14.0, 24.0, 16.0, math.pi), (8.0, 2.4, 14.0, 0.0), (44.0, 2.4, 16.0, 0.0)]
 
 
 def stand_rect(s, pad=0.0):
@@ -330,13 +330,13 @@ def build_kart_dressing():
 		crowd_objs.append(crowd.finish("Spectators_K%d" % i))
 	rects = [stand_rect(s, 1.2) for s in STANDS]
 	blocked = lambda x, z, pad=0.5: W.keep_out(x, z, pad) or any(W.in_rect(x, z, r) for r in rects)
-	# weiße Zaun-Barrieren in 8.2 m Abstand zur Ideallinie (nur wo frei)
+	# weiße Zaun-Barrieren in 11.8 m Abstand zur Mittellinie (nur wo frei)
 	fr = W.frames(KP + KP[:1])
 	for s in (-1, 1):
 		pts = []
 		for p, _, r in fr:
-			q = (p[0] + r[0] * s * 8.2, p[1] + r[1] * s * 8.2)
-			ok = W.dist_to_poly(q[0], q[1], KP) > 7.9 and not blocked(q[0], q[1], 0.8)
+			q = (p[0] + r[0] * s * 11.8, p[1] + r[1] * s * 11.8)
+			ok = W.dist_to_poly(q[0], q[1], KP) > 11.5 and not blocked(q[0], q[1], 0.8)
 			pts.append(q if ok else None)
 		for a, b in zip(pts, pts[1:]):
 			if a and b:
@@ -362,7 +362,7 @@ def build_kart_dressing():
 		car(acc, -74.65 + i * 2.7, -32.6, 0.0, CARS[(i + 3) % len(CARS)])
 	# Baumgruppen + Sträucher (Club-Tal, nördlich bis zum Bergfuß; Allee entlang der Hauptstraße)
 	trees = Acc()
-	valid = lambda x, z, pad: W.island_d(x, z) < -7 and z > -20 and W.dist_to_poly(x, z, KP, 2) > 10.0 and not blocked(x, z, pad)
+	valid = lambda x, z, pad: W.island_d(x, z) < -7 and z > -20 and W.dist_to_poly(x, z, KP, 2) > 14.0 and not blocked(x, z, pad)
 	n = 0
 	while n < 60:
 		cx, cz = random.uniform(-90, 90), random.uniform(-20, 80)
