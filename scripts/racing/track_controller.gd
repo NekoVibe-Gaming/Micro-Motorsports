@@ -17,6 +17,16 @@ signal race_finished(results: Array[Dictionary])
 ## Halbe Fahrbahnbreite; nutzbar für h_offset ist half_width - lane_margin.
 @export var half_width: float = 3.0
 @export var lane_margin: float = 0.7
+## Haftungs-Faktor der Oberfläche (Asphalt 1.0, Schotter < 1).
+@export var surface_grip: float = 1.0
+@export_group("Point-to-Point (Hillclimb/Rallye)")
+## Offene Strecke: Start bei start_s, Ziel bei finish_s, eine Wertung (Etappenzeit). Aus der JSON ("closed": false).
+@export var point_to_point: bool = false
+@export var start_s: float = 0.0
+@export var finish_s: float = 0.0
+## Einzelstart: Abstand der Starts (s); Wertung nach Etappenzeit.
+@export var start_interval: float = 2.5
+@export var p2p_spacing: float = 6.5
 @export_group("Startaufstellung")
 @export var grid_first_back: float = 4.0
 @export var grid_spacing: float = 3.2
@@ -61,6 +71,15 @@ func load_centerline(file: String) -> Curve3D:
 	var v: Array[Vector3] = []
 	for p: Array in pts:
 		v.append(Vector3(p[0], p[1], p[2]))
+	if not data.get("closed", true):
+		point_to_point = true
+		laps = 1
+		start_s = float(data.get("start_s", 0.0))
+		finish_s = float(data.get("finish_s", 0.0))
+		for i in n:  # offen: Endpunkte mit einseitiger Tangente
+			var t := (v[mini(i + 1, n - 1)] - v[maxi(i - 1, 0)]) / 6.0
+			c.add_point(v[i], -t, t)
+		return c
 	for i in n + 1:  # letzter Punkt = erster -> geschlossen
 		var p := v[i % n]
 		var t := (v[(i + 1) % n] - v[(i - 1 + n) % n]) / 6.0
@@ -73,7 +92,7 @@ func lane_limit() -> float:
 
 
 func wrap_progress(s: float) -> float:
-	return fposmod(s, length)
+	return clampf(s, 0.0, length) if point_to_point else fposmod(s, length)
 
 
 ## Weltpose auf der Strecke: s = Meter ab Start/Ziel, h = Querversatz (+ = rechts in Fahrtrichtung).
@@ -93,6 +112,8 @@ func curvature_at(s: float, span: float = 2.0) -> float:
 
 ## Startplatz-Fortschritt (negativ = hinter der Linie) und Querversatz für Grid-Position idx.
 func grid_slot(idx: int) -> Vector2:
+	if point_to_point:  # Einzelstart: Reihe hinter der Startlinie
+		return Vector2(start_s - grid_first_back - idx * p2p_spacing, 0.0)
 	var back := grid_first_back + idx * grid_spacing
 	return Vector2(-back, -grid_lateral if idx % 2 == 0 else grid_lateral)
 
@@ -130,7 +151,7 @@ func _go() -> void:
 	_countdown_left = -1.0
 	running = true
 	for r in racers:
-		r.racing = true
+		r.racing = not point_to_point
 	race_started.emit()
 
 
@@ -143,6 +164,9 @@ func _physics_process(delta: float) -> void:
 	if not running:
 		return
 	race_time += delta
+	if point_to_point:  # gestaffelte Freigabe in Grid-Reihenfolge
+		for i in racers.size():
+			racers[i].racing = racers[i].racing or race_time >= i * start_interval
 	for r in racers:
 		var l := r.lap
 		while _last_lap.get(r, 0) < l:  # mehrere Runden in einem Frame (Lag) korrekt zählen
@@ -157,15 +181,23 @@ func _physics_process(delta: float) -> void:
 					_best_lap[r] = lt
 				lap_completed.emit(r, done, lt)
 				if done >= laps and not r.finished:
-					_finish(r)
+					_finish(r, lt)
 	_update_order()
 
 
-func _finish(r: RacerMovement) -> void:
+func _finish(r: RacerMovement, lap_time: float) -> void:
 	r.finished = true
 	var place := results.size() + 1
-	results.append({"racer": r, "place": place, "time": race_time, "best_lap": _best_lap.get(r, INF)})
-	racer_finished.emit(r, place, race_time)
+	var t := race_time
+	if point_to_point:  # Bestzeit-Wertung: nach Etappenzeit einsortieren, Plätze neu nummerieren
+		t = lap_time
+		place = 1
+		while place <= results.size() and results[place - 1].time <= t:
+			place += 1
+	results.insert(place - 1, {"racer": r, "place": place, "time": t, "best_lap": _best_lap.get(r, INF)})
+	for i in results.size():
+		results[i].place = i + 1
+	racer_finished.emit(r, place, t)
 	if results.size() == racers.size():
 		running = false
 		race_finished.emit(results)
@@ -197,6 +229,11 @@ func _place_of(r: RacerMovement) -> int:
 
 func position_of(r: RacerMovement) -> int:
 	return order.find(r) + 1
+
+
+## Laufende Etappen-/Rundenzeit von r (0 vor dem Start).
+func current_time(r: RacerMovement) -> float:
+	return race_time - _lap_start[r] if r.lap >= 0 and _lap_start.has(r) else 0.0
 
 
 func best_lap(r: RacerMovement) -> float:

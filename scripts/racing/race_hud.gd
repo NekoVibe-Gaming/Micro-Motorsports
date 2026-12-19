@@ -82,7 +82,7 @@ func _flash(t: String) -> void:
 
 
 func _update_board() -> void:
-	var t := "Runde %d/%d\n" % [clampi(player.lap + 1, 1, track.laps), track.laps]
+	var t := "Bergrennen · Bestzeit zählt\n" if track.point_to_point else "Runde %d/%d\n" % [clampi(player.lap + 1, 1, track.laps), track.laps]
 	for r in track.order:
 		t += ("▶ " if r == player else "   ") + "%d. %s\n" % [track.position_of(r), r.racer_name]
 	_board.text = t

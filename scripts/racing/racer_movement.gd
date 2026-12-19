@@ -88,7 +88,7 @@ func create_synchronizer() -> MultiplayerSynchronizer:
 
 
 func place_on_grid(s: float, h: float) -> void:
-	lap = -1 if s < 0.0 else 0
+	lap = -1 if s < track.start_s else 0
 	track_progress = track.wrap_progress(s)
 	_net_progress = track_progress
 	lane_offset = h
@@ -123,7 +123,7 @@ func _simulate(delta: float) -> void:
 	if finished:
 		v_max *= 0.45  # Auslaufrunde
 	# Kurvengeschwindigkeit: v = sqrt(grip * g * r), Bremspunkt über look_ahead-Fenster
-	var grip := stat(&"cornering_grip", cornering_grip) * 9.81 * 1.6
+	var grip := stat(&"cornering_grip", cornering_grip) * 9.81 * 1.6 * track.surface_grip
 	var brk := stat(&"braking", braking)
 	var target := v_max
 	var step := 2.0
@@ -216,6 +216,15 @@ func _update_lane(delta: float) -> void:
 
 func _advance(ds: float) -> void:
 	var before := track_progress
+	if track.point_to_point:  # offen: Startlinie -> lap 0, Ziellinie -> lap 1, am Streckenende stehen bleiben
+		track_progress = minf(track_progress + ds, track.length)
+		if before < track.start_s and track_progress >= track.start_s:
+			lap = 0
+		if before < track.finish_s and track_progress >= track.finish_s:
+			lap = 1
+		if track_progress >= track.length:
+			current_speed = 0.0
+		return
 	track_progress = track.wrap_progress(track_progress + ds)
 	if track_progress < before - track.length * 0.5:  # Linie überfahren
 		lap += 1
