@@ -179,6 +179,8 @@ func open_menu(title := false) -> void:
 			close_menu()
 			if not Settings.tutorial_done: start_tutorial())
 		if SaveSystem.has_save(): _btn(menu_box, "Fortsetzen", func(): SaveSystem.started = true; SaveSystem.load_game())
+		_btn(menu_box, "Garage & Rennen (Prototyp)", func():
+			GameClock.speed = 1.0; get_tree().change_scene_to_file("res://scenes/world/diorama_world.tscn"))
 	else:
 		_btn(menu_box, "Weiter", close_menu)
 		_btn(menu_box, "Speichern [F5]", func(): SaveSystem.save(); close_menu())
