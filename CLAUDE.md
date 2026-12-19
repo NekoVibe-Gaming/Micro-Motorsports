@@ -1,15 +1,34 @@
 # Motorsport Legacy – Claude-Regeln (Godot 4.4, GDScript)
 
 ## Vision
-Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / Circuit Superstars), ~45° Kamera, Golden Hour, Low-/Mid-Poly mit Bevels.
-- Feste Diorama-Map (Heim-Garage, Strecken, Spezialisten Motor/Reifen/Aero). Deko-Verkehr auf festen `Path3D`.
-- Eigener sichtbarer Fahrer (Helm, Anzug), neigt sich beim Lenken.
+3D-Motorsport-Management-, Tuning- und Rennspiel im Stil von *iRacing Arcade* / *Circuit Superstars*: Diorama-Look, ~45° Kamera, warme Golden-Hour-Beleuchtung, weiche Schatten, eigene Low-/Mid-Poly-Assets aus Blender (mit Bevels).
+
+### Welt: thematische Open-Diorama-Welt
+Keine leeren Bau-Grids, sondern eine zusammenhängende Motorsport-Welt mit Regionen:
+1. **Club-Tal:** Heim-Garage & Go-Kart-Rundkurs (Basis).
+2. **Hafen / Alter Flugplatz:** 1/4-Meile Drag-Strip mit Startampel (Tree) & Spezialisten-Viertel (Motor-, Reifen-, Aero-Tuner).
+3. **Container-Hafen:** Technischer Drift-Parcours mit Haarnadeln.
+4. **Wald & Gebirge:** Rallye-Etappe (Point-to-Point Schotter/Asphalt) & steiles Schotter-Bergrennen (Hillclimb bis zum Gipfel).
+5. **Grand-Prix-Komplex:** Breite Profi-Strecke für Tourenwagen, Superbikes/MotoGP, GT-Supersport, Truck-Racing.
+6. **Optional:** Dirt-Oval (Buggys/Stockcars) & Eis-See.
+- **Lebendige Welt:** Deko-Verkehr (Renntransporter, Besucher) auf festen `Path3D`-Routen, animierte Zuschauergruppen, rotierende Windräder/Radar, Kamera-Drohne über aktiven Rennen.
+- **Sichtbarer Fahrer:** Anpassbar (Helm, Anzug), sitzt in jedem Fahrzeug; Schräglage bei Superbikes, Lenkbewegung im Cockpit.
 - Teile ändern Stats (`top_speed`, `acceleration`, `cornering_grip`, `braking`, `weight`), Meshes und Motorsound.
-- Klassen-Phasen: 1 Kart · 2 Sprint/Drag/Hillclimb · 3 Rallye · 4 MotoGP/Superbike · 5 Truck & GT.
-- Racing: Ideallinie/`h_offset`, Überholen, Windschatten, Bremszonen, Drift-Partikel. Arcade-Fahren und/oder Management-Modus.
+- **Progression:** Preisgelder schalten Fahrzeugklassen, Regionen und Spezialisten-Teile frei.
+
+### Fahrzeugklassen & Disziplinen
+Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `ModularVehicle.gd`), unterscheiden sich in Fahrphysik-Parametern und Strecke:
+- **Kart:** Hohe Agilität, enge Kurven.
+- **Drag (Dragster / Muscle / Hypercar):** Launch-Control, Schaltpunkte (`gear_ratios`), Top-Speed, Wheelie-Bar/Bremsschirm.
+- **Drift-Car:** Hoher `drift_angle`, langer Slide-Erhalt, Drift-Punkte-Multiplikator, starker Reifenrauch.
+- **Rallye & Hillclimb (Schotter):** Hohe Bodenfreiheit, Staub (`GPUParticles3D`), Point-to-Point-Zeitfahren statt Rundkurs.
+- **Tourenwagen & GT-Supersport:** Windschatten-Duelle, Bremszonen-Präzision, Boxenstopps.
+- **Superbikes / MotoGP:** Schmalere Spurbreite (`lane_offset`), sichtbare Neigung (`roll_angle`) von Bike und Fahrer.
+- **Race-Trucks:** Hohes Gewicht, lange Bremswege, bullige Optik.
+- Racing allgemein: Ideallinie/`h_offset`, Überholen, Windschatten, Bremszonen, Drift-Partikel. Arcade-Fahren und/oder Management-Modus.
 
 ## Architektur
-- Daten als `.tres`: `PartResource` (scripts/vehicles/part_resource.gd), `ManufacturerResource`, Rennserien.
+- Daten als `.tres`: `PartResource` (scripts/vehicles/part_resource.gd), `VehicleClassResource` (Klassen-Physikparameter), `ManufacturerResource`, Rennserien.
 - Fahrzeug: `ModularVehicle` (scripts/vehicles/modular_vehicle.gd) – Marker3D-Mounts, Stats, DriverNode-Neigung.
 - Kleine getrennte Scripts: CareerManager, GarageController, VehicleController, AIRacer, TrackSpline, ShopSpecialist.
 
@@ -34,13 +53,16 @@ Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / 
 - Lobby-Beitritt: Fahrzeug-Konfig (PartResource-IDs + Fahrer-Farben) einmalig als Dictionary, lokal am `ModularVehicle` zusammengebaut.
 - Im Rennen per `MultiplayerSynchronizer` nur `track_progress`, `lane_offset`, `current_speed`, `steer_angle`, `lap` (`RacerMovement.SYNC_PROPS`, Synchronizer via `create_synchronizer()`).
 - Racing: `TrackController` (scripts/racing/track_controller.gd: Runden, Zeiten, Platzierung) + `RacerMovement` (Spline-Fahrt, h_offset-Überholen, KI). Test: `scenes/test/track_test.tscn`, `tests/race_test.gd`.
-- Host füllt leere Startplätze mit `AIRacer`-Bots.
+- Host füllt leere Startplätze mit `AIRacer`-Bots (KI).
 - Alles Netzwerk/Lobby gekapselt in Autoload `NetworkManager` (autoload/network_manager.gd: host 7777 / join IP, `players`, `race_start(humans, rng_seed)`). SP = OfflineMultiplayerPeer, gleiche Renn-/Fahrzeuglogik.
 - `LobbyOverlay` (scripts/garage/lobby_overlay.gd): Solo / Hosten / Beitreten, Spielerliste, Host-Rennstart. Gast-Karts stehen neben `Mount_KART`. Test: 2 Prozesse `tests/lobby_test.gd -- host|client`.
 
-## Arbeitsregeln
-1. Kein Full-File-Rewrite bei Änderungen; nur geänderte Funktion ±2 Zeilen.
-2. Kein Smalltalk, direkt Code/Lösung.
-3. Keine `.tscn/.tres/.import`/Assets anfordern, `.godot/` ignorieren; nur `.gd`.
-4. Pro Antwort genau ein Teil-Feature.
-5. Typisiertes GDScript 4.x, `@export`, `@onready`, Signale statt harter Node-Pfade.
+## Tests
+- Vor Headless-Tests einmal `godot --headless --import` (Import-Cache/Klassen registrieren), dann `godot --headless --script tests/<name>.gd`.
+
+## Arbeits- & Token-Spar-Regeln (strikt)
+1. **Kein Full-File-Rewrite:** Nie vollständige Dateien ausgeben, wenn bestehender Code geändert wird. Nur die geänderte Funktion mit max. 2 Zeilen Kontext davor/danach.
+2. **Kein Smalltalk:** Keine Einleitungen, Zusammenfassungen, Erklärungen oder Abschlussfloskeln. Direkt Code oder präzise Lösung.
+3. **Nur Relevantes lesen/anfordern:** Nie `.tscn`-, `.tres`-, `.import`- oder Asset-Dateien anfordern; `.godot/` komplett ignorieren.
+4. **Schrittweiser Ausbau:** Immer nur die explizit angefragte Motorsportart oder Zone implementieren.
+5. **Godot 4 Standard:** Typisiertes GDScript (`@export`, `@onready`, Signale statt harter Node-Pfade).
