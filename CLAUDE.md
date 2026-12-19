@@ -1,31 +1,28 @@
-# Motorsport Legacy – Claude-Regeln (Godot 4.4, GDScript)
+# Motorsport Legacy – Claude-Regeln (Godot 4.4, GDScript + Blender)
 
-## Vision
-3D-Motorsport-Management-, Tuning- und Rennspiel im Stil von *iRacing Arcade* / *Circuit Superstars*: Diorama-Look, ~45° Kamera, warme Golden-Hour-Beleuchtung, weiche Schatten, eigene Low-/Mid-Poly-Assets aus Blender (mit Bevels).
+## 1. Kern-Vision & Qualitätsanspruch (10/10-Fokus)
+Weitläufige, hochdetaillierte, extrem lebendige 3D-Motorsport-Welt im Stil von *Art of Rally*, *Circuit Superstars* und *iRacing Arcade*.
+- **Stopp für neue Disziplinen:** Keine neuen Rennserien (kein Drag/Drift/MotoGP), bis Welt, Grafik, Stadtleben, Kartbahn und Bergrennen Top-Qualität haben.
+- **Weitläufige Welt (großer Maßstab):** Große Terrain-Zonen (mind. 800x800 m) mit weiten Abständen zwischen den Orten, verbunden durch geschwungene Landstraßen, Brücken, Tunnel und Küstenabschnitte.
+- **Lebendige Kleinstädte & Wuselfaktor:** Mehrere charaktervolle Kleinstädte/Dörfer an den Hauptrouten (Marktplatz, Tankstelle, Polizei-, Feuerwehrwache, Cafés, Wohnhäuser). Zivilverkehr mit Vorfahrts-/Abstandslogik an Kreuzungen, Polizeistreifen und Feuerwehr (aktiver Blaulicht-Glow), Fußgänger (`MultiMeshInstance3D` + Wegpunkte) auf Gehwegen, Zuschauer an Strecken.
+- **Grafik-Standard:** Blender-Modelle konsequent mit **Bevels** (keine 90°-Kanten), liebevolle Proportionen, kleine Props (Hydranten, Schilder, Laternen, Bänke, Blumenkästen, Reifenstapel), harmonische Paletten. Godot: `WorldEnvironment` mit ACES, SSAO, SSIL/hochwertigem DirectionalLight-Shadow, Glow/Bloom (Bremslichter, Laternen, Blaulicht), subtile Kamera-DOF im Diorama-Modus.
 
-### Welt: thematische Open-Diorama-Welt
-Keine leeren Bau-Grids, sondern eine zusammenhängende Motorsport-Welt mit Regionen:
-1. **Club-Tal:** Heim-Garage & Go-Kart-Rundkurs (Basis).
-2. **Hafen / Alter Flugplatz:** 1/4-Meile Drag-Strip mit Startampel (Tree) & Spezialisten-Viertel (Motor-, Reifen-, Aero-Tuner).
-3. **Container-Hafen:** Technischer Drift-Parcours mit Haarnadeln.
-4. **Wald & Gebirge:** Rallye-Etappe (Point-to-Point Schotter/Asphalt) & steiles Schotter-Bergrennen (Hillclimb bis zum Gipfel).
-5. **Grand-Prix-Komplex:** Breite Profi-Strecke für Tourenwagen, Superbikes/MotoGP, GT-Supersport, Truck-Racing.
-6. **Optional:** Dirt-Oval (Buggys/Stockcars) & Eis-See.
-- **Lebendige Welt:** Deko-Verkehr (Renntransporter, Besucher) auf festen `Path3D`-Routen, animierte Zuschauergruppen, rotierende Windräder/Radar, Kamera-Drohne über aktiven Rennen.
-- **Sichtbarer Fahrer:** Anpassbar (Helm, Anzug), sitzt in jedem Fahrzeug; Schräglage bei Superbikes, Lenkbewegung im Cockpit.
-- Teile ändern Stats (`top_speed`, `acceleration`, `cornering_grip`, `braking`, `weight`), Meshes und Motorsound.
-- **Progression:** Preisgelder schalten Fahrzeugklassen, Regionen und Spezialisten-Teile frei.
+## 2. Echtes Renn- & Überholgefühl (Ego- & Diorama-Kamera)
+- **Kein Schienen-Fahren:** Strecken breit genug für 3–4 Fahrzeuge nebeneinander (`track_width >= 10m`).
+- **Aktive Überhol-KI & Physik:** freie Überholkorridore (`lateral_offset`), Windschatten (`slipstream_boost`), Bremsen vor Scheitelpunkten (`apex_braking`), Einschlagen bei Bodenwellen/Curbs (`suspension_tilt`).
+- **Ego-Kamera:** Lenkrad/Hände, Armaturen, Geschwindigkeit, Motorsound, Gegner direkt vor/neben dem Fahrzeug spürbar.
+- **Bergrennen (Hillclimb Overhaul):** breite, dramatische Gebirgsstraße mit echten Kehren, Stützmauern, Abgründen mit Leitplanken, Zuschauern hinter Absperrbändern, dichtem Staub.
 
-### Fahrzeugklassen & Disziplinen
-Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `ModularVehicle.gd`), unterscheiden sich in Fahrphysik-Parametern und Strecke:
-- **Kart:** Hohe Agilität, enge Kurven.
-- **Drag (Dragster / Muscle / Hypercar):** Launch-Control, Schaltpunkte (`gear_ratios`), Top-Speed, Wheelie-Bar/Bremsschirm.
-- **Drift-Car:** Hoher `drift_angle`, langer Slide-Erhalt, Drift-Punkte-Multiplikator, starker Reifenrauch.
-- **Rallye & Hillclimb (Schotter):** Hohe Bodenfreiheit, Staub (`GPUParticles3D`), Point-to-Point-Zeitfahren statt Rundkurs.
-- **Tourenwagen & GT-Supersport:** Windschatten-Duelle, Bremszonen-Präzision, Boxenstopps.
-- **Superbikes / MotoGP:** Schmalere Spurbreite (`lane_offset`), sichtbare Neigung (`roll_angle`) von Bike und Fahrer.
-- **Race-Trucks:** Hohes Gewicht, lange Bremswege, bullige Optik.
-- Racing allgemein: Ideallinie/`h_offset`, Überholen, Windschatten, Bremszonen, Drift-Partikel. Arcade-Fahren und/oder Management-Modus.
+## 3. Strikte Arbeits- & Token-Spar-Regeln
+1. **Kein Full-File-Rewrite:** Nie vollständige Dateien ausgeben, wenn bestehender Code geändert wird. Nur die geänderte Funktion mit max. 2 Zeilen Kontext davor/danach.
+2. **Kein Smalltalk:** Keine Einleitungen, Zusammenfassungen, Erklärungen oder Abschlussfloskeln.
+3. **Nur Relevantes lesen/anfordern:** Nie `.tscn`-, `.tres`-, `.import`- oder Asset-Dateien anfordern; `.godot/` komplett ignorieren.
+4. **Modulare Antworten:** Immer nur exakt den angefragten Teilbereich lösen, in höchster Qualität.
+5. **Godot 4 Standard:** Typisiertes GDScript (`@export`, `@onready`, Signale).
+
+## Bestehende Systeme (Stand)
+- Fahrzeugklassen nutzen dieselbe Kern-Architektur (`ModularVehicle.gd` + Klassen-Parameter); umgesetzt: Kart, Rallye/Hillclimb. Teile ändern Stats (`top_speed`, `acceleration`, `cornering_grip`, `braking`, `weight`) und Meshes. Preisgelder schalten Teile frei.
+- Sichtbarer Fahrer (Helm, Anzug) sitzt in jedem Fahrzeug.
 
 ## Architektur
 - Daten als `.tres`: `PartResource` (scripts/vehicles/part_resource.gd), `VehicleClassResource` (Klassen-Physikparameter), `ManufacturerResource`, Rennserien.
@@ -43,7 +40,7 @@ Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `Modu
 - Test-Kartstrecke: `assets/models/tracks/kart_test/` (`tools/blender/track_kart_test.py`, läuft auch per `pip install bpy` mit `python3`). Mittellinie als `*_centerline.json` (Godot-Koordinaten) -> `TrackController` baut daraus den Path3D.
 
 ## Garage-Renn-Loop
-- `scenes/world/diorama_world.tscn` (`DioramaWorld`): Welt -> Werkstatt -> Rennen -> Ergebnis -> Werkstatt. Titelmenü-Button „Garage & Rennen (Prototyp)“.
+- `scenes/world/diorama_world.tscn` (`DioramaWorld`, Hauptszene): Welt -> Werkstatt -> Rennen -> Ergebnis -> Werkstatt.
 - `CameraDirector` (Modi WORLD/GARAGE/RACE, weiche Blends), `GarageUI` (Teile per Klick, Stat-Balken), `RaceHUD`.
 - `KartFactory`: Kart als ModularVehicle aus .glb + Teilekatalog je Kategorie Serie (0 $) + Pro (Twin-Turbo 650 $, Slicks 450 $, Carbon-Flügel 550 $; Meshes aus `tools/blender/kart_parts_pro.py`, Reifen per `mesh`/`mesh_rear`-Tausch). Test: `tests/garage_loop_test.gd`.
 - Autoload `EconomyManager` (getrennt vom alten `Economy`): Startgeld 500 $, Preisgeld P1–6 (`PRIZES`), gekaufte Teile, Speicherstand `user://career.cfg`. In Tests `persist = false`.
@@ -54,10 +51,12 @@ Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `Modu
 - `TrackController.point_to_point`: Einzelstart (`start_interval`), Wertung nach Etappenzeit, `surface_grip` (Schotter 0.8). `GravelDust` (GPUParticles3D an Hinterrädern). `TrafficLoop` (Path3D-Schleife Club-Tal <-> Berg-Basis, 2 Transporter).
 - `DioramaWorld.event` (&"kart" | &"hillclimb"), MP über `NetworkManager.start_race(event)`, Lobby-Konfig `"rally"`. Test: `tests/hillclimb_test.gd`, Screens: `tools/screenshot_hillclimb.gd` (xvfb + mesa-vulkan, sonst überbelichtet).
 
-## Welt: Diorama-Insel & Hauptstraße
-- Layout zentral in `tools/blender/world_layout.py` (Godot-Weltkoordinaten): `ROAD_CTRL` (Küste/Fähre -> Garage/Kartbahn -> Schotter-Tuner -> Bergstart), Vorplätze `GARAGE_LOT`/`WORKSHOP_LOT`/`PIT_LANE`/`PADDOCK`, Inselform `island_d()`, `keep_out()` für Deko, `traffic_loop()`.
-- `world_island.py` -> `assets/models/world/island.glb` (Insel, Strand, Wasser-Tablett mit Erdkante, Straße, Parkplätze, Anleger), `kart_dressing.glb` (Tribünen + `Spectators_K*`, Zäune, Zelte, Bäume, Parkautos), `vehicles/visitor_car.glb`, `world/main_road.json` (Verkehrsschleife). `track_hillclimb.py` nutzt dasselbe Layout (Terrain am Inselrand/unter der Straße flach, Fels-Gruppen, dichte Nadelbäume, Zelte/Zäune an Haarnadeln).
-- `TrafficLoop.path_json` + `vehicle_scenes` (6 Fahrzeuge reihum). Licht: `DioramaWorld._build_environment` (ACES, SSAO, Golden-Hour-Sonne, Schatten 250 m). Screens: `tools/screenshot_world.gd`.
+## Welt: 860 x 890 m (Club-Tal -> Landstraße -> Kleinstadt -> Bucht -> Gebirge)
+- Layout zentral in `tools/blender/world_layout.py` (Godot-Weltkoordinaten): `ROAD_CTRL` (Fähre Süd -> Garage/Kartbahn -> Flussbrücke -> Talhausen-Hauptstraße x = 20 -> Küste an der Bucht -> Schotter-Tuner), `MOUNTAIN` (0, -660), Vorplätze, Stadt (`TOWN_*`, `MARKET`, `GAS`, `POLICE`, `FIRE`), Fluss `RIVER_CTRL`, Bucht `BAY_*`, `island_d()`/`rect_d()`, `PolyIndex`-Distanzen (`ROAD_IDX`, `RIVER_IDX`), `keep_out()`, `traffic_loop()`.
+- `world_island.py` (braucht numpy<2) -> `world/island.glb` (Terrain 4-m-Raster mit Hügeln/Bergkulisse/Feldern/Fluss, Wasser-Tablett, Landstraße, Brücken, Windräder `Rotor_N`), `flora.glb` + `flora.json` (Bäume als MultiMesh), `kart_dressing.glb`, `vehicles/visitor_car.glb`. `track_hillclimb.py` danach neu laufen lassen (nutzt Straße/Inselrand).
+- `world_town.py` -> `world/town.glb` (Straßen, Gehwege mit Bordstein, Zebrastreifen, Marktplatz/Brunnen/Stände, Tankstelle, Polizei, Feuerwehr, Häuser mit Läden/Blumenkästen, Cafés, Laternen `LampGlow`, Props, Hafen-Steg), `vehicles/civilcar.glb`, `police_car.glb`, `fire_truck.glb` (Blaulicht-Meshes `SirenL`/`SirenR`), `world/pedestrian.glb`, `world/town_traffic.json` (`loops`: country/town_a/town_b, `junctions`, `sidewalks`).
+- Godot: `TrafficLoop` (`loop_key`, gemeinsame Registry: Abstands-Check + Kreuzungs-Reservierung, Stillstand-Timeout, Blaulicht-Blinken + OmniLight), `Pedestrians` (MultiMesh, Shirt-Farbe je Instanz), `Flora` (MultiMesh). `CameraDirector`: WORLD schwenkbar (WASD/Rechtsklick) + Zoom (Mausrad), DOF via `CameraAttributesPractical`.
+- Licht: `DioramaWorld._build_environment` (ACES, SSAO, SSIL, Glow Screen-Blend, Schatten 420 m / 8k, Nebel mit Luftperspektive). Test: `tests/town_test.gd`. Screens: `tools/screenshot_world.gd`.
 
 ## Multiplayer (vorbereitet, Godot High-Level MP / Steam P2P)
 - Host-authoritative P2P (`ENetMultiplayerPeer` / `SteamMultiplayerPeer`), kein dedizierter Server.
@@ -70,10 +69,3 @@ Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `Modu
 
 ## Tests
 - Vor Headless-Tests einmal `godot --headless --import` (Import-Cache/Klassen registrieren), dann `godot --headless --script tests/<name>.gd`.
-
-## Arbeits- & Token-Spar-Regeln (strikt)
-1. **Kein Full-File-Rewrite:** Nie vollständige Dateien ausgeben, wenn bestehender Code geändert wird. Nur die geänderte Funktion mit max. 2 Zeilen Kontext davor/danach.
-2. **Kein Smalltalk:** Keine Einleitungen, Zusammenfassungen, Erklärungen oder Abschlussfloskeln. Direkt Code oder präzise Lösung.
-3. **Nur Relevantes lesen/anfordern:** Nie `.tscn`-, `.tres`-, `.import`- oder Asset-Dateien anfordern; `.godot/` komplett ignorieren.
-4. **Schrittweiser Ausbau:** Immer nur die explizit angefragte Motorsportart oder Zone implementieren.
-5. **Godot 4 Standard:** Typisiertes GDScript (`@export`, `@onready`, Signale statt harter Node-Pfade).
