@@ -82,6 +82,7 @@ func create_synchronizer() -> MultiplayerSynchronizer:
 			SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p == "lap" else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	sync.root_path = NodePath("..")
+	sync.set_multiplayer_authority(get_multiplayer_authority())
 	add_child(sync)
 	return sync
 
