@@ -33,6 +33,7 @@ var _driver_rest: Basis = Basis.IDENTITY
 var _mesh_nodes: Dictionary[PartResource.Category, MeshInstance3D] = {}
 var _paint_mat: StandardMaterial3D
 var _tire_rest: Dictionary[Node3D, Basis] = {}
+var _wheel_mesh_rest: Dictionary[MeshInstance3D, Mesh] = {}
 
 
 func _ready() -> void:
@@ -118,12 +119,19 @@ func _apply_visual(part: PartResource) -> void:
 	_tint(mi, part.tints)
 
 
+## tire_mounts-Reihenfolge FL, FR, RL, RR: Index >= 2 = Hinterachse (mesh_rear).
 func _apply_tires(part: PartResource) -> void:
-	for m in tire_mounts:
+	for i in tire_mounts.size():
+		var m := tire_mounts[i]
 		if not _tire_rest.has(m):
 			_tire_rest[m] = m.basis
 		m.basis = _tire_rest[m] * part.mesh_transform.basis
+		var swap: Mesh = part.mesh_rear if i >= 2 and part.mesh_rear else part.mesh
 		for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+			if swap:
+				if not _wheel_mesh_rest.has(mi):
+					_wheel_mesh_rest[mi] = mi.mesh
+				mi.mesh = swap
 			_tint(mi, part.tints)
 
 
@@ -146,6 +154,8 @@ func _clear_visual(category: PartResource.Category) -> void:
 		for m: Node3D in _tire_rest:
 			m.basis = _tire_rest[m]
 			for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+				if _wheel_mesh_rest.has(mi):
+					mi.mesh = _wheel_mesh_rest[mi]
 				_tint(mi, {})
 	if category == PartResource.Category.PAINT:
 		for target in paint_targets:
