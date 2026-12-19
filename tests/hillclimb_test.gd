@@ -39,7 +39,7 @@ func _initialize() -> void:
 	await process_frame
 	var track: TrackController = w.track
 	ok = ok and track.point_to_point and track.laps == 1 and track.racers.size() == 6 and w.player_racer.vehicle == car
-	ok = ok and track.finish_s > track.start_s and track.surface_grip < 1.0
+	ok = ok and track.finish_s > track.start_s and track.surface_grip < 1.0 and track.half_width >= 5.0 and track.length > 1500.0
 	ok = ok and track.racers.all(func(r: RacerMovement) -> bool: return r.vehicle.vehicle_class == &"rally" and r.lap == -1)
 	ok = ok and car.get_node_or_null(^"GravelDust") != null
 	print("grid ok=", ok)
@@ -49,6 +49,8 @@ func _initialize() -> void:
 	var dust_seen := false
 	var staggered := false
 	var top := -INF
+	var max_drift := 0.0
+	var dio_ok := false
 	Engine.time_scale = 4.0
 	while not done[0] and frames < 60 * 300:
 		await physics_frame
@@ -58,6 +60,12 @@ func _initialize() -> void:
 		var dust: GravelDust = car.get_node_or_null(^"GravelDust")
 		dust_seen = dust_seen or (dust and dust.emitters.size() == 2 and dust.emitters[0].emitting)
 		top = maxf(top, w.player_racer.global_position.y)
+		max_drift = maxf(max_drift, absf(w.player_racer.drift_angle))
+		if frames == 600:  # Diorama-Renn-Kamera: hoch über dem Fahrzeug
+			w.camera.set_race_view(CameraDirector.RaceView.DIORAMA)
+		if frames == 700:
+			dio_ok = w.camera.global_position.y > w.player_racer.global_position.y + 15.0
+			w.camera.set_race_view(CameraDirector.RaceView.CHASE)
 	Engine.time_scale = 1.0
 	var times: Array[float] = []
 	for res in track.results:
@@ -68,8 +76,8 @@ func _initialize() -> void:
 	var sorted := times.duplicate()
 	sorted.sort()
 	ok = ok and done[0] and times.size() == 6 and times == sorted and staggered and dust_seen
-	ok = ok and top > track.position.y + 30.0  # Gipfel erreicht
-	print("RESULT frames=%d top=%.1f staggered=%s dust=%s" % [frames, top, staggered, dust_seen])
+	ok = ok and top > track.position.y + 100.0 and max_drift > 0.25 and dio_ok and w.photo_flash.flashes > 0  # Gipfel, Drift, Kamera, Blitze
+	print("RESULT frames=%d top=%.1f staggered=%s dust=%s drift=%.2f dio=%s flashes=%d" % [frames, top, staggered, dust_seen, max_drift, dio_ok, w.photo_flash.flashes])
 	w.hud.back_pressed.emit()
 	for i in 3: await process_frame
 	ok = ok and not w.in_race and car.get_parent() == w._rally_spot and w.ui.panel.visible and w.ui.factory == RallyFactory
