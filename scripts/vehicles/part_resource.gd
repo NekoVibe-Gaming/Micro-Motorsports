@@ -27,6 +27,8 @@ const STAT_KEYS: PackedStringArray = ["top_speed", "acceleration", "cornering_gr
 @export var material_override: Material
 ## Nur Category.PAINT: färbt die Karosserie.
 @export var paint_color: Color = Color.WHITE
+## Materialslot-Name (z. B. "Engine", "Rim") -> Farbe; färbt Teil-Mesh bzw. Räder (TIRES) um.
+@export var tints: Dictionary[String, Color] = {}
 
 @export_group("Audio")
 ## ENGINE/EXHAUST: ersetzt den Motorsound (null = unverändert).
