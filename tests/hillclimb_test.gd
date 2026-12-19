@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var ok := true
 	var car: ModularVehicle = w.rally
 	ok = ok and car.vehicle_class == &"rally" and car.installed.size() == 4 and car.get_stat(&"top_speed") == 100.0
-	ok = ok and w.spectators.size() >= 5 and w.traffic.movers.size() == 2
+	ok = ok and w.spectators.size() >= 5 and w.traffic.movers.size() == 6
 	var t0: float = w.traffic.movers[0].progress
 	w.enter_mountain_garage()
 	await create_timer(1.8).timeout

@@ -5,6 +5,7 @@ import sys, os, json, random
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mm_lib import *
+import world_layout as W
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = argv[0] if argv else "assets/models/tracks/hillclimb"
@@ -16,7 +17,7 @@ HW = 3.4            # halbe Fahrbahnbreite
 LEG_X, R_PIN = 34.0, 8.0
 CLIMB = 42.0        # Höhenmeter Start -> Ziel
 FLAT = 40.0         # flache Startzone (Startaufstellung)
-for n, c, r in (("Gravel", (0.62, 0.47, 0.32), 0.95), ("Grass", (0.263, 0.507, 0.133), 1.0), ("Rock", (0.52, 0.50, 0.47), 0.9),
+for n, c, r in (("Gravel", (0.62, 0.47, 0.32), 0.95), ("Grass", (0.20, 0.45, 0.11), 1.0), ("Rock", (0.40, 0.36, 0.32), 0.9),
 		("Snow", (0.95, 0.94, 0.92), 0.7), ("Pine", (0.18, 0.38, 0.24), 0.9), ("Bark", (0.36, 0.25, 0.17), 0.9),
 		("Rail", (0.80, 0.82, 0.84), 0.35), ("Post", (0.25, 0.25, 0.27), 0.6), ("Banner", (0.93, 0.33, 0.08), 0.5),
 		("Check", (0.08, 0.08, 0.09), 0.6), ("Skin", (0.93, 0.74, 0.60), 0.6)):
@@ -69,6 +70,9 @@ def sstep(a, b, x):
 	return t * t * (3 - 2 * t)
 
 
+ROAD_L = np.array([(x - W.MOUNTAIN[0], W.MOUNTAIN[1] - z) for x, z in W.catmull(W.ROAD_CTRL, 2.0)])
+
+
 def height(xy):
 	"""Gelände: Straße exakt, Böschungen glatt, außen Berg mit Gipfel; Ränder laufen auf 0 aus."""
 	xy = np.atleast_2d(xy)
@@ -87,8 +91,21 @@ def height(xy):
 		mount = far + peak + noise * (far > 2)
 		h = hn - 0.05 + (hk - hn + 0.05) * sstep(HW + 0.8, HW + 4.5, dmin)
 		h = h + (mount - h) * sstep(HW + 4.5, 15, dmin)
-		out[a:a + 2000] = np.maximum(h, 0.0)
+		# zum Inselrand hin flach auslaufen (Diorama-Küste)
+		edge = np.array([W.island_d(x, -y + W.MOUNTAIN[1]) for x, y in q])
+		# Hauptstraße + Werkstatt-Vorplatz eben halten
+		dr = np.min(np.linalg.norm(q[:, None, :] - ROAD_L[None, :, :], axis=2), axis=1)
+		x0, z0, x1, z1 = W.WORKSHOP_LOT
+		lx, ly = np.maximum(np.maximum(x0 - q[:, 0], q[:, 0] - x1), 0), np.maximum(np.maximum((W.MOUNTAIN[1] - z1) - q[:, 1], q[:, 1] - (W.MOUNTAIN[1] - z0)), 0)
+		flat = sstep(W.ROAD_HW + 1.0, W.ROAD_HW + 8.0, dr) * sstep(1.0, 8.0, np.hypot(lx, ly))
+		out[a:a + 2000] = np.maximum(h, 0.0) * sstep(5.0, 22.0, -edge) * flat
 	return out
+
+
+def on_land(x, y, margin=6.0, pad=-1.0):
+	"""Blender-lokal (Bergregion) -> Welt; True = auf der Insel und (pad >= 0) nicht auf Hauptstraße/Vorplätzen."""
+	wx, wz = x + W.MOUNTAIN[0], -y + W.MOUNTAIN[1]
+	return W.island_d(wx, wz) < -margin and (pad < 0 or not W.keep_out(wx, wz, pad))
 
 
 def G(x, y, z):
@@ -109,7 +126,8 @@ def build_terrain(step=1.8):
 	for j in range(len(ys) - 1):
 		for i in range(nx - 1):
 			a = j * nx + i
-			faces.append((a, a + 1, a + nx + 1, a + nx))
+			if on_land(xs[i] + step / 2, ys[j] + step / 2, 4.5):  # außerhalb der Insel: kein Terrain
+				faces.append((a, a + 1, a + nx + 1, a + nx))
 	o = mesh_from("Terrain", verts, faces, "Grass", 40)
 	for n in ("Rock", "Snow"):
 		o.data.materials.append(mat(n))
@@ -140,7 +158,7 @@ def build_rails():
 	for side in (-1, 1):
 		q = P[idx] + NRM[idx] * side * (HW + 3.0)
 		drop = H[idx] - height(q)
-		on = (drop > 0.8) & (S[idx] > 8)
+		on = (drop > 0.4) & (S[idx] > 8)
 		for k, i in enumerate(idx):
 			if on[k]:
 				run.append(i)
@@ -163,6 +181,7 @@ def scatter(q, hz, n, dmin_road, hmin, hmax=1e9):
 	out = []
 	d = np.min(np.linalg.norm(q[:, None, :] - P[None, ::6, :], axis=2), axis=1)
 	ok = np.where((d > dmin_road) & (hz > hmin) & (hz < hmax))[0]
+	ok = np.array([i for i in ok if on_land(q[i, 0], q[i, 1], 6.0, 2.5)])
 	for i in rng.choice(ok, size=min(n, len(ok)), replace=False):
 		j = rng.normal(0, 0.6, 2)
 		out.append((q[i, 0] + j[0], q[i, 1] + j[1], hz[i]))
@@ -236,7 +255,7 @@ terrain, Q, HZ = build_terrain()
 road = build_road()
 rails = build_rails()
 rocks = build_rocks(scatter(Q, HZ, 90, HW + 4, 0.5))
-pines = build_pines(scatter(Q, HZ, 260, HW + 5, 0.8, CLIMB + 8) + [(x + random.uniform(-6, 6), random.uniform(-38, -18), 0) for x in range(-95, 96, 9)])
+pines = build_pines(scatter(Q, HZ, 260, HW + 5, 0.8, CLIMB + 8) + [p for p in ((x + random.uniform(-6, 6), random.uniform(-38, -18), 0) for x in range(-95, 96, 9)) if on_land(p[0], p[1], 7.0, 2.5)])
 # Zuschauer: an den Haarnadeln bergseitig + an Start und Ziel
 I_START = int(np.searchsorted(S, FLAT))
 I_FINISH = int(np.searchsorted(S, LENGTH - 14))
@@ -249,8 +268,78 @@ for i in pins[::max(1, len(pins) // 4)][:4] + [I_START + 10, I_FINISH - 6, len(P
 spect = build_spectators(groups)
 arch_s, arch_f = build_arch("StartArch", I_START, False), build_arch("FinishArch", I_FINISH, True)
 
+
+# ---------- Verkleidung der Übergänge Schotter <-> Hang (eigener Zufall, Bestand bleibt identisch) ----------
+rng2 = np.random.default_rng(31)
+
+
+def build_edge_rocks():
+	"""Fels-Gruppen an Einschnitten (bergseitig höher als die Fahrbahn) direkt neben dem Schotterband."""
+	acc = Acc()
+	for i in range(int(np.searchsorted(S, 20)), len(P) - 8, 7):
+		for side in (-1, 1):
+			q = P[i] + NRM[i] * side * (HW + 1.9)
+			gz = float(height(q[None])[0])
+			if gz - H[i] < 0.3 or rng2.random() < 0.25:
+				continue
+			for _ in range(int(rng2.integers(2, 4))):
+				c = q + DIR[i] * rng2.normal(0, 1.1) + NRM[i] * side * abs(rng2.normal(0.4, 0.5))
+				r = float(rng2.uniform(0.45, 1.3))
+				z = float(height(c[None])[0])
+				acc.hull([(c[0] + rng2.uniform(-r, r), c[1] + rng2.uniform(-r, r), z - 0.35 + rng2.uniform(0, r * 1.2)) for _ in range(9)], "Rock")
+	return acc.finish("EdgeRocks", bev=0.06)
+
+
+def build_dense_pines():
+	"""Dichter Nadelwald als Band entlang der Serpentinen (5-16 m neben der Fahrbahn)."""
+	acc = Acc()
+	pts = rng2.uniform([-90, -10], [90, 135], (5000, 2))
+	d = np.min(np.linalg.norm(pts[:, None, :] - P[None, ::6, :], axis=2), axis=1)
+	n = 0
+	for (x, y), dd in zip(pts, d):
+		if n >= 340 or not (HW + 5.5 < dd < HW + 16) or not on_land(x, y, 8.0, 2.5):
+			continue
+		z = float(height(np.array([[x, y]]))[0])
+		if z > CLIMB + 8:
+			continue
+		s = float(rng2.uniform(0.7, 1.35))
+		acc.hull([(x + 0.18 * s * math.cos(a), y + 0.18 * s * math.sin(a), z + h) for a in np.linspace(0, 6.28, 6, endpoint=False) for h in (-0.2, 1.4 * s)], "Bark")
+		for t, (r, hh) in enumerate(((1.6, 2.2), (1.25, 2.0), (0.85, 1.8))):
+			acc.hull([(x + r * s * math.cos(a), y + r * s * math.sin(a), z + (0.9 + t * 1.15) * s) for a in np.linspace(0, 6.28, 8, endpoint=False)]
+				+ [(x, y, z + (0.9 + t * 1.15 + hh) * s)], "Pine")
+		n += 1
+	return acc.finish("PinesDense", smooth_angle=10)
+
+
+def build_hairpin_camps(groups):
+	"""Zelt + weißer Zuschauerzaun an jeder Zuschauergruppe (Haarnadeln, Start, Ziel)."""
+	acc = Acc()
+	for n, c in (("TentA", (0.88, 0.20, 0.14)), ("TentB", (0.14, 0.38, 0.80)), ("Fence", (0.97, 0.97, 0.95)), ("Steel", (0.28, 0.29, 0.32))):
+		mat(n, c, 0.6)
+	for g, (x, y, z, _) in enumerate(groups):
+		i = int(np.argmin(np.linalg.norm(P - np.array([x, y]), axis=1)))
+		away = np.array([x, y]) - P[i]
+		away /= np.linalg.norm(away) + 1e-9
+		tc = np.array([x, y]) + away * 3.6 + DIR[i] * 3.5
+		tz = float(height(tc[None])[0])
+		for a in (-1.4, 1.4):
+			for b in (-1.4, 1.4):
+				acc.box((tc[0] + a, tc[1] + b, tz + 1.0), (0.07, 0.07, 2.4), "Steel")
+		acc.hull([(tc[0] + a, tc[1] + b, tz + 2.1) for a in (-1.5, 1.5) for b in (-1.5, 1.5)] + [(tc[0], tc[1], tz + 2.9)], "TentA" if g % 2 else "TentB")
+		# Zaun zwischen Zuschauern und Strecke
+		f0 = np.array([x, y]) - away * 2.2
+		ln = [f0 + DIR[i] * t for t in np.linspace(-4, 4, 6)]
+		zs = [float(height(p[None])[0]) for p in ln]
+		for hh in (0.45, 0.95):
+			acc.quad_strip([(p[0], p[1], z + hh) for p, z in zip(ln, zs)], [(p[0], p[1], z + hh + 0.15) for p, z in zip(ln, zs)], "Fence", True)
+		for p, z in zip(ln, zs):
+			acc.box((p[0], p[1], z + 0.5), (0.09, 0.09, 1.3), "Fence")
+	return acc.finish("HairpinCamps", bev=0.015)
+
+
+edge_rocks, dense, camps = build_edge_rocks(), build_dense_pines(), build_hairpin_camps(groups)
 root = empty("Hillclimb", (0, 0, 0))
-for o in [terrain, road, rails, rocks, pines, arch_s, arch_f] + spect:
+for o in [terrain, road, rails, rocks, pines, arch_s, arch_f, edge_rocks, dense, camps] + spect:
 	o.parent = root
 os.makedirs(OUT, exist_ok=True)
 export([root], f"{OUT}/hillclimb_mountain.glb")

@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 config/name="Micro Motorsports"
-config/version="0.10.0-ea"
-run/main_scene="res://scenes/main.tscn"
+config/version="0.16.0-ea"
+run/main_scene="res://scenes/world/diorama_world.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
 [autoload]

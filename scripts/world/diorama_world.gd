@@ -21,10 +21,14 @@ signal race_ended(results: Array[Dictionary])
 @export var mountain_position: Vector3 = Vector3(0, 0, -60)
 @export var workshop_position: Vector3 = Vector3(-64, 0, -46)
 @export var gravel_grip: float = 0.8
-## Deko-Verkehr Club-Tal (Heim-Garage) <-> Berg-Basis (Werkstatt), geschlossene Schleife.
-@export var traffic_points: PackedVector3Array = [Vector3(24, 0, 50), Vector3(44, 0, 34), Vector3(46, 0, 0), Vector3(42, 0, -26),
-	Vector3(10, 0, -32), Vector3(-34, 0, -34), Vector3(-56, 0, -38), Vector3(-66, 0, -34), Vector3(-58, 0, -12),
-	Vector3(-52, 0, 18), Vector3(-36, 0, 46), Vector3(-6, 0, 54)]
+@export_group("Welt (Insel, Hauptstraße, Deko)")
+## Diorama-Insel + Hauptstraße/Vorplätze (tools/blender/world_island.py, Layout in world_layout.py).
+@export var island_scene: PackedScene = preload("res://assets/models/world/island.glb")
+@export var kart_dressing_scene: PackedScene = preload("res://assets/models/world/kart_dressing.glb")
+@export var visitor_car_scene: PackedScene = preload("res://assets/models/vehicles/visitor_car.glb")
+## Deko-Verkehr auf der Hauptstraße: Garagen-Vorplatz <-> Schotter-Tuner (rechte Spur + Wendekreise).
+@export_file("*.json") var traffic_json: String = "res://assets/models/world/main_road.json"
+@export var parked_transporter: Transform3D = Transform3D(Basis.IDENTITY, Vector3(33, 0.05, 33))
 @export_group("")
 @export var laps: int = 3
 @export var player_name: String = "Du"
@@ -64,7 +68,16 @@ var _kart_spot: Node3D
 
 func _ready() -> void:
 	_build_environment()
+	add_child(island_scene.instantiate())
 	add_child(track_scene.instantiate())
+	var deco := kart_dressing_scene.instantiate()
+	deco.name = "KartDressing"
+	add_child(deco)
+	_collect_spectators(deco)
+	var parked := transporter_scene.instantiate() as Node3D
+	parked.name = "ParkedTransporter"
+	parked.transform = parked_transporter
+	add_child(parked)
 	_garage = garage_scene.instantiate()
 	_garage.position = garage_position
 	add_child(_garage)
@@ -79,9 +92,9 @@ func _ready() -> void:
 	camera.garage_target = k + Vector3(-0.9, 0.2, 0.4)
 	camera.garage_eye = k + Vector3(2.3, 1.9, -4.6)
 	_home_cam = [camera.garage_target, camera.garage_eye]
-	# Welt-Übersicht: Club-Tal vorn, Gebirge mit Serpentinen dahinter
-	camera.world_eye = Vector3(30, 120, 95)
-	camera.world_target = Vector3(-4, 0, -52)
+	# Welt-Übersicht: Insel mit Küste, Club-Tal vorn, Gebirge mit Serpentinen dahinter
+	camera.world_eye = Vector3(34, 150, 128)
+	camera.world_target = Vector3(-6, 0, -50)
 	camera.world_fov = 44.0
 	ui = GarageUI.new()
 	add_child(ui)
@@ -325,9 +338,7 @@ func _build_mountain_region() -> void:
 	m.name = "MountainRegion"
 	m.position = mountain_position
 	add_child(m)
-	for n in m.find_children("Spectators_*", "", true, false):
-		n.set_meta(&"y0", (n as Node3D).position.y)
-		spectators.append(n as Node3D)
+	_collect_spectators(m)
 	_workshop = workshop_scene.instantiate() as Node3D
 	_workshop.position = workshop_position
 	add_child(_workshop)
@@ -336,10 +347,19 @@ func _build_mountain_region() -> void:
 	_rally_spot.add_child(rally)
 	traffic = TrafficLoop.new()
 	traffic.name = "Traffic"
-	traffic.points = traffic_points
-	traffic.vehicle_scene = transporter_scene
-	traffic.count = 2
+	traffic.path_json = traffic_json
+	traffic.vehicle_scenes = [transporter_scene, visitor_car_scene, visitor_car_scene]
+	traffic.tints = [Color("e8541a"), Color("f2c230"), Color("1f6fd8"), Color("1f6fd8"), Color("e8e8e8"), Color("2fae4f")]
+	traffic.count = 6
+	traffic.speed = 8.0
 	add_child(traffic)
+
+
+## Zuschauergruppen (Spectators_*) einer Region fürs Hüpfen registrieren.
+func _collect_spectators(region: Node) -> void:
+	for n in region.find_children("Spectators_*", "", true, false):
+		n.set_meta(&"y0", (n as Node3D).position.y)
+		spectators.append(n as Node3D)
 
 
 ## Zuschauer hüpfen leicht (je Gruppe phasenversetzt), stärker während eines Bergrennens.
@@ -352,33 +372,53 @@ func _process(delta: float) -> void:
 
 
 func _build_environment() -> void:
-	var ground := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(420, 420)
-	ground.mesh = pm
-	ground.position = Vector3(0, -0.06, -60)
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.55, 0.74, 0.40)
-	gm.roughness = 1.0
-	ground.material_override = gm
-	add_child(ground)
+	# Golden Hour: tiefe warme Sonne, kühles Umgebungslicht -> klare dunkle Schatten, satte Farben (ACES)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -140, 0)
-	sun.light_color = Color(1.0, 0.86, 0.68)
-	sun.light_energy = 1.1
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-34, -128, 0)
+	sun.light_color = Color(1.0, 0.80, 0.58)
+	sun.light_energy = 2.1
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 140.0
+	sun.shadow_opacity = 1.0
+	sun.shadow_blur = 0.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 250.0
 	add_child(sun)
-	var env := WorldEnvironment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.36, 0.56, 0.82)
+	sky_mat.sky_horizon_color = Color(0.98, 0.80, 0.62)
+	sky_mat.ground_horizon_color = Color(0.98, 0.82, 0.66)
+	sky_mat.ground_bottom_color = Color(0.93, 0.76, 0.60)
+	sky_mat.sun_angle_max = 20.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.98, 0.84, 0.66)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(1.0, 0.9, 0.8)
-	e.ambient_light_energy = 0.65
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_sky_contribution = 0.3
+	e.ambient_light_color = Color(0.74, 0.78, 0.86)
+	e.ambient_light_energy = 0.55
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.0
+	e.tonemap_white = 6.0
+	e.ssao_enabled = true
+	e.ssao_radius = 1.4
+	e.ssao_intensity = 2.4
+	e.ssao_power = 1.6
+	e.ssao_detail = 0.6
+	e.glow_enabled = true
+	e.glow_intensity = 0.25
+	e.glow_bloom = 0.04
+	e.adjustment_enabled = true
+	e.adjustment_brightness = 1.02
+	e.adjustment_contrast = 1.14
+	e.adjustment_saturation = 1.2
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.98, 0.84, 0.66)
-	e.fog_density = 0.0022
+	e.fog_light_color = Color(0.98, 0.84, 0.70)
+	e.fog_density = 0.0005
+	e.fog_sky_affect = 0.0
+	var env := WorldEnvironment.new()
 	env.environment = e
 	add_child(env)
