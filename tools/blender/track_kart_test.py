@@ -20,9 +20,9 @@ CTRL = [(12, -17), (21, -17), (29, -14), (32, -6), (29, 2), (22, 6),
 	(14, 13), (4, 14), (-3, 8), (-11, 7), (-19, 14), (-28, 13), (-32, 4), (-31, -9), (-27, -15), (-18, -17), (0, -17)]
 
 PAL = {
-	"Asphalt": ((0.16, 0.165, 0.18), 0.85), "Line": ((0.95, 0.95, 0.92), 0.6),
+	"Asphalt": ((0.085, 0.09, 0.10), 0.85), "Line": ((0.95, 0.95, 0.92), 0.6),
 	"CurbRed": ((0.85, 0.12, 0.10), 0.55), "CurbWhite": ((0.95, 0.95, 0.93), 0.55),
-	"Grass": ((0.36, 0.58, 0.24), 0.95), "Runoff": ((0.78, 0.70, 0.52), 0.95),
+	"Grass": ((0.20, 0.45, 0.11), 1.0), "Runoff": ((0.78, 0.70, 0.52), 0.95),
 	"Rail": ((0.72, 0.74, 0.78), 0.3), "Post": ((0.30, 0.31, 0.34), 0.5),
 	"Tire": ((0.06, 0.06, 0.07), 0.9), "ArchBlue": ((0.12, 0.34, 0.78), 0.5),
 	"Checker": ((0.05, 0.05, 0.05), 0.6),
@@ -230,6 +230,11 @@ def offset_line(d):
 	return out
 
 
+def pit_gap(p):
+	"""Lücke in der Außen-Leitplanke: Boxengassen-Anbindung zur Heim-Garage (Godot x 9.2..14.8, z > 20)."""
+	return 8.6 < p.x < 15.4 and p.y < -20.0
+
+
 def build_rails():
 	bm = bmesh.new()
 	for d in (-RAIL_OFF, RAIL_OFF):
@@ -238,6 +243,8 @@ def build_rails():
 		for h0, h1 in ((0.32, 0.52), (0.58, 0.72)):
 			rows = [(bm.verts.new((p.x, p.y, h0)), bm.verts.new((p.x, p.y, h1))) for p in ln]
 			for k in range(m):
+				if pit_gap(ln[k]) or pit_gap(ln[(k + 1) % m]):
+					continue
 				a, b = rows[k], rows[(k + 1) % m]
 				bm.faces.new((a[0], b[0], b[1], a[1]))
 	rail = new_obj("Guardrail", bm, ["Rail"])
@@ -248,6 +255,8 @@ def build_rails():
 		ln = offset_line(d)
 		for k in range(0, len(ln), 3):
 			p = ln[k]
+			if pit_gap(p):
+				continue
 			bmesh.ops.create_cube(bm, size=1, matrix=__import__("mathutils").Matrix.Translation((p.x, p.y, 0.36))
 				@ __import__("mathutils").Matrix.Diagonal((0.1, 0.1, 0.72, 1)))
 	posts = new_obj("RailPosts", bm, ["Post"])

@@ -250,3 +250,72 @@ def build_driver(o):
 	root.location = (0, 0, 0)
 	return root
 
+
+
+class Acc:
+	"""Viele konvexe Hüllen/Boxen in EIN bmesh (schnell bei hunderten Deko-Objekten), Material je Fläche."""
+
+	def __init__(self):
+		self.bm = bmesh.new()
+		self.mats = []
+
+	def _mi(self, m):
+		if m not in self.mats:
+			self.mats.append(m)
+		return self.mats.index(m)
+
+	def hull(self, pts, m):
+		vs = [self.bm.verts.new(p) for p in pts]
+		r = bmesh.ops.convex_hull(self.bm, input=vs)
+		dead = list({v for v in r["geom_interior"] + r["geom_unused"] if isinstance(v, bmesh.types.BMVert)})
+		bmesh.ops.delete(self.bm, geom=dead, context="VERTS")
+		mi = self._mi(m)
+		for f in r["geom"]:
+			if isinstance(f, bmesh.types.BMFace):
+				f.material_index = mi
+				f.smooth = False
+
+	def box(self, c, size, m, yaw=0.0):
+		cs, sn = math.cos(yaw), math.sin(yaw)
+		self.hull([(c[0] + x * cs - y * sn, c[1] + x * sn + y * cs, c[2] + z) for x in (-size[0] / 2, size[0] / 2)
+			for y in (-size[1] / 2, size[1] / 2) for z in (-size[2] / 2, size[2] / 2)], m)
+
+	def cyl(self, c, r, h, m, seg=10):
+		self.hull([(c[0] + r * math.cos(a), c[1] + r * math.sin(a), c[2] + z) for a in (2 * math.pi * k / seg for k in range(seg))
+			for z in (-h / 2, h / 2)], m)
+
+	def blob(self, c, r, m, scale=(1, 1, 1), seg=8, rings=5):
+		self.hull(sphere_pts(c, r, seg, rings, scale), m)
+
+	def quad_strip(self, left, right, m, both=False, want=(0, 0, 1)):
+		"""Band aus zwei Punktreihen (gleich lang); Normale zeigt Richtung want (Vektor oder f(Mitte))."""
+		mi = self._mi(m)
+		L = [self.bm.verts.new(p) for p in left]
+		R = [self.bm.verts.new(p) for p in right]
+		for i in range(len(L) - 1):
+			for q in ([L[i], R[i], R[i + 1], L[i + 1]],) + (([L[i + 1], R[i + 1], R[i], L[i]],) if both else ()):
+				try:
+					f = self.bm.faces.new(q)
+					f.material_index = mi
+					if not both:
+						f.normal_update()
+						w = Vector(want(f.calc_center_median()) if callable(want) else want)
+						if f.normal.dot(w) < 0:
+							f.normal_flip()
+				except ValueError:
+					pass
+
+	def finish(self, name, smooth_angle=0, bev=0.0):
+		me = bpy.data.meshes.new(name)
+		self.bm.to_mesh(me)
+		self.bm.free()
+		for m in self.mats:
+			me.materials.append(mat(m))
+		o = bpy.data.objects.new(name, me)
+		SC.collection.objects.link(o)
+		if smooth_angle:
+			bpy.ops.object.select_all(action="DESELECT")
+			bpy.context.view_layer.objects.active = o
+			o.select_set(True)
+			bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth_angle))
+		return _bevel(o, bev, 1, 35)

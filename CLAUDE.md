@@ -54,6 +54,11 @@ Alle Klassen nutzen dieselbe Kern-Architektur (`VehicleClassResource.gd` + `Modu
 - `TrackController.point_to_point`: Einzelstart (`start_interval`), Wertung nach Etappenzeit, `surface_grip` (Schotter 0.8). `GravelDust` (GPUParticles3D an Hinterrädern). `TrafficLoop` (Path3D-Schleife Club-Tal <-> Berg-Basis, 2 Transporter).
 - `DioramaWorld.event` (&"kart" | &"hillclimb"), MP über `NetworkManager.start_race(event)`, Lobby-Konfig `"rally"`. Test: `tests/hillclimb_test.gd`, Screens: `tools/screenshot_hillclimb.gd` (xvfb + mesa-vulkan, sonst überbelichtet).
 
+## Welt: Diorama-Insel & Hauptstraße
+- Layout zentral in `tools/blender/world_layout.py` (Godot-Weltkoordinaten): `ROAD_CTRL` (Küste/Fähre -> Garage/Kartbahn -> Schotter-Tuner -> Bergstart), Vorplätze `GARAGE_LOT`/`WORKSHOP_LOT`/`PIT_LANE`/`PADDOCK`, Inselform `island_d()`, `keep_out()` für Deko, `traffic_loop()`.
+- `world_island.py` -> `assets/models/world/island.glb` (Insel, Strand, Wasser-Tablett mit Erdkante, Straße, Parkplätze, Anleger), `kart_dressing.glb` (Tribünen + `Spectators_K*`, Zäune, Zelte, Bäume, Parkautos), `vehicles/visitor_car.glb`, `world/main_road.json` (Verkehrsschleife). `track_hillclimb.py` nutzt dasselbe Layout (Terrain am Inselrand/unter der Straße flach, Fels-Gruppen, dichte Nadelbäume, Zelte/Zäune an Haarnadeln).
+- `TrafficLoop.path_json` + `vehicle_scenes` (6 Fahrzeuge reihum). Licht: `DioramaWorld._build_environment` (ACES, SSAO, Golden-Hour-Sonne, Schatten 250 m). Screens: `tools/screenshot_world.gd`.
+
 ## Multiplayer (vorbereitet, Godot High-Level MP / Steam P2P)
 - Host-authoritative P2P (`ENetMultiplayerPeer` / `SteamMultiplayerPeer`), kein dedizierter Server.
 - Lobby-Beitritt: Fahrzeug-Konfig (PartResource-IDs + Fahrer-Farben) einmalig als Dictionary, lokal am `ModularVehicle` zusammengebaut.

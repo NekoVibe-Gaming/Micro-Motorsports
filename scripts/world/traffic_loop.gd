@@ -2,10 +2,14 @@ class_name TrafficLoop
 extends Path3D
 ## Deko-Verkehr: geschlossene Path3D-Schleife (z. B. Club-Tal <-> Berg-Basis) mit Fahrbahnband und
 ## N Fahrzeugen (PackedScene), die gleichmäßig verteilt pendeln und in Kurven abbremsen.
+## Mit path_json: Schleife aus Blender (rechte Spur der Hauptstraße hin/zurück + Wendekreise), ohne eigenes Fahrbahnband.
 
 @export var points: PackedVector3Array = []
-@export var vehicle_scene: PackedScene
+@export_file("*.json") var path_json: String = ""
+## Fahrzeuge reihum (z. B. Transporter, Besucher-Auto).
+@export var vehicle_scenes: Array[PackedScene] = []
 @export_range(0, 8) var count: int = 2
+@export var build_road_mesh: bool = true
 @export var speed: float = 9.0
 @export var road_width: float = 4.2
 @export var road_color: Color = Color(0.52, 0.47, 0.42)
@@ -15,9 +19,13 @@ var movers: Array[PathFollow3D] = []
 
 
 func _ready() -> void:
+	if path_json != "":
+		points = load_points(path_json)
+		build_road_mesh = false
 	if curve == null or curve.point_count < 2:
 		curve = _smooth_loop(points)
-	_build_road()
+	if build_road_mesh:
+		_build_road()
 	var length := curve.get_baked_length()
 	for i in count:
 		var f := PathFollow3D.new()
@@ -25,8 +33,8 @@ func _ready() -> void:
 		f.loop = true
 		f.progress = length * i / maxf(count, 1)
 		add_child(f)
-		if vehicle_scene:
-			var v := vehicle_scene.instantiate() as Node3D
+		if not vehicle_scenes.is_empty():
+			var v := vehicle_scenes[i % vehicle_scenes.size()].instantiate() as Node3D
 			f.add_child(v)
 			_tint(v, tints[i % tints.size()] if not tints.is_empty() else Color.WHITE)
 		movers.append(f)
@@ -39,6 +47,14 @@ func _process(delta: float) -> void:
 		var b := curve.sample_baked_with_rotation(fposmod(f.progress + 10.0, curve.get_baked_length()), true).basis.z
 		var k := clampf(1.0 - a.dot(b), 0.0, 1.0)
 		f.progress += speed * lerpf(1.0, 0.45, clampf(k * 4.0, 0.0, 1.0)) * delta
+
+
+static func load_points(path: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for p: Array in data.get("traffic_loop", []):
+		out.append(Vector3(p[0], p[1], p[2]))
+	return out
 
 
 static func _smooth_loop(pts: PackedVector3Array) -> Curve3D:
