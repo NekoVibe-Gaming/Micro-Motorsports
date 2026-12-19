@@ -1,23 +1,34 @@
-# Motorsport Legacy – Claude-Regeln (Godot 4.4, GDScript + Blender)
+# Projekt-Kontext: Motorsport Legacy (Godot 4.4 + Blender)
 
-## 1. Kern-Vision & Qualitätsanspruch (10/10-Fokus)
-Weitläufige, hochdetaillierte, extrem lebendige 3D-Motorsport-Welt im Stil von *Art of Rally*, *Circuit Superstars* und *iRacing Arcade*.
-- **Stopp für neue Disziplinen:** Keine neuen Rennserien (kein Drag/Drift/MotoGP), bis Welt, Grafik, Stadtleben, Kartbahn und Bergrennen Top-Qualität haben.
-- **Weitläufige Welt (großer Maßstab):** Große Terrain-Zonen (mind. 800x800 m) mit weiten Abständen zwischen den Orten, verbunden durch geschwungene Landstraßen, Brücken, Tunnel und Küstenabschnitte.
-- **Lebendige Kleinstädte & Wuselfaktor:** Mehrere charaktervolle Kleinstädte/Dörfer an den Hauptrouten (Marktplatz, Tankstelle, Polizei-, Feuerwehrwache, Cafés, Wohnhäuser). Zivilverkehr mit Vorfahrts-/Abstandslogik an Kreuzungen, Polizeistreifen und Feuerwehr (aktiver Blaulicht-Glow), Fußgänger (`MultiMeshInstance3D` + Wegpunkte) auf Gehwegen, Zuschauer an Strecken.
-- **Grafik-Standard:** Blender-Modelle konsequent mit **Bevels** (keine 90°-Kanten), liebevolle Proportionen, kleine Props (Hydranten, Schilder, Laternen, Bänke, Blumenkästen, Reifenstapel), harmonische Paletten. Godot: `WorldEnvironment` mit ACES, SSAO, SSIL/hochwertigem DirectionalLight-Shadow, Glow/Bloom (Bremslichter, Laternen, Blaulicht), subtile Kamera-DOF im Diorama-Modus.
+## 1. Verbindlicher Grafik- & Art-Direction-Standard (10/10 Pflicht)
+Lebendiger, hochdetaillierter Cartoon-Diorama-Look (Referenzbild Küsten-Tal/Kleinstadt/Gebirge, *Art of Rally*, *Circuit Superstars*). Ausnahme zur Referenz: keine Straßen, die im Nichts enden – sie führen sauber ins Bergdorf.
+- **Keine harten Übergänge & keine leeren Flächen:**
+  - Terrain-Materialien (Gras, Sand/Ufer, Fels, Schnee) über weiche Shader-Übergänge (`Height/Slope-Blending`) mischen, nie als harte geometrische Schnittkanten.
+  - Jede Straßenkante, jedes Flussufer, jeder Bergfuß und Gebäuderand wird mit **Fels-Gruppen, Büschen, Grasbüscheln/Wildblumen (`MultiMeshInstance3D`), Leitplanken oder Holzzäunen** eingebettet.
+  - Straßen führen immer logisch von Ort zu Ort (keine Sackgassen ins Nichts).
+- **Lebendige Welt (Wuselfaktor):**
+  - Kleinstädte: Pflasterstein-Plätze, Marktschirme, Straßenlaternen, geparkte Autos, Passanten auf Gehwegen, fahrende Zivilautos, Polizei (Blaulicht-Glow) und Feuerwehr.
+  - Küsten und Flüsse: kleine Holzstege, Boote, Uferfelsen, weiche Wasser-Shader mit Uferschaum.
+- **Blender-Qualitätsstandard:** Alle Meshes mit **Bevels**, harmonische Farbvariationen (z. B. mehrere überlappende Baumkronen in abgestuften Grüntönen), `SSAO`-freundliche Kontaktflächen.
+- **Godot-Rendering:** Warmes Golden-Hour-`DirectionalLight3D` mit weichen Schatten, aktives **SSAO**, **ACES**, **Glow/Bloom**, subtiler Diorama-Tilt-Shift (`DOF`).
 
-## 2. Echtes Renn- & Überholgefühl (Ego- & Diorama-Kamera)
-- **Kein Schienen-Fahren:** Strecken breit genug für 3–4 Fahrzeuge nebeneinander (`track_width >= 10m`).
-- **Aktive Überhol-KI & Physik:** freie Überholkorridore (`lateral_offset`), Windschatten (`slipstream_boost`), Bremsen vor Scheitelpunkten (`apex_braking`), Einschlagen bei Bodenwellen/Curbs (`suspension_tilt`).
-- **Ego-Kamera:** Lenkrad/Hände, Armaturen, Geschwindigkeit, Motorsound, Gegner direkt vor/neben dem Fahrzeug spürbar.
-- **Bergrennen (Hillclimb Overhaul):** breite, dramatische Gebirgsstraße mit echten Kehren, Stützmauern, Abgründen mit Leitplanken, Zuschauern hinter Absperrbändern, dichtem Staub.
+## 2. Biom-Architektur (jede Motorsportart hat ihr eigenes großes Biom)
+Große, weit auseinanderliegende Themensphären, verbunden durch geschwungene Überlandstraßen (Ausbau Schritt für Schritt):
+1. **Küsten-Tal & Kleinstadt (Start-Biom):** Satte Wiesen, Fluss mit Steinbrücke, Hafen-Piers, Kleinstadt (Polizei, Feuerwehr, Tankstelle), Heim-Garage & Go-Kart-Arena.
+2. **Alpen- & Schotter-Gebirge:** Nadelwälder, schroffe Felsen, schneebedeckte Gipfel, Bergdorf mit Schotter-Tuner & breite Schotter-Serpentinen (Hillclimb & Rallye).
+3. **Japan-Neon-Metropole / Hafen-Docks (zukünftig):** Nacht-/Abend-Biom, Kirschbäume, Neon, Autobahn-Rampen & Container-Hafen für **Drifter**.
+4. **Wüsten-Canyon & Alter Flugplatz (zukünftig):** Roter Sandstein, Kakteen, 1/4-Meile-Landebahn für **Drag Race** & Staub-Oval.
+5. **Grand-Prix-Komplex (zukünftig):** Profi-Rundkurs für **Tourenwagen, Superbikes/MotoGP, GT & Race-Trucks**.
 
-## 3. Strikte Arbeits- & Token-Spar-Regeln
+## 3. Renn-Gameplay & Multiplayer
+- **Echtes Racing:** Breite Strecken (`>= 12 m`), dynamische Überhol-KI (`lateral_offset`), Windschatten-Boost, intensive Ego-Kamera mit Lenkrad-/Fahrer-Animation.
+- **Multiplayer (`NetworkManager.gd`):** Host-authoritative P2P (`ENetMultiplayerPeer` / Steam-ready), Sync von Tuning-Teilen, Fahrer-Farben und Renn-Positionen.
+
+## 4. Strikte Arbeits- & Token-Spar-Regeln
 1. **Kein Full-File-Rewrite:** Nie vollständige Dateien ausgeben, wenn bestehender Code geändert wird. Nur die geänderte Funktion mit max. 2 Zeilen Kontext davor/danach.
 2. **Kein Smalltalk:** Keine Einleitungen, Zusammenfassungen, Erklärungen oder Abschlussfloskeln.
 3. **Nur Relevantes lesen/anfordern:** Nie `.tscn`-, `.tres`-, `.import`- oder Asset-Dateien anfordern; `.godot/` komplett ignorieren.
-4. **Modulare Antworten:** Immer nur exakt den angefragten Teilbereich lösen, in höchster Qualität.
+4. **Modulare Antworten:** Immer nur exakt den angefragten Teilbereich in höchster Qualität lösen.
 5. **Godot 4 Standard:** Typisiertes GDScript (`@export`, `@onready`, Signale).
 
 ## Bestehende Systeme (Stand)
@@ -60,9 +71,10 @@ Weitläufige, hochdetaillierte, extrem lebendige 3D-Motorsport-Welt im Stil von 
 
 ## Welt: 860 x 1000 m (Club-Tal -> Landstraße -> Kleinstadt -> Bucht -> Gebirge)
 - Layout zentral in `tools/blender/world_layout.py` (Godot-Weltkoordinaten): `ROAD_CTRL` (Fähre Süd -> Garage/Kartbahn -> Flussbrücke -> Talhausen-Hauptstraße x = 20 -> Küste an der Bucht -> Schotter-Tuner), `MOUNTAIN` (0, -660), Vorplätze, Stadt (`TOWN_*`, `MARKET`, `GAS`, `POLICE`, `FIRE`), Fluss `RIVER_CTRL`, Bucht `BAY_*`, `island_d()`/`rect_d()`, `PolyIndex`-Distanzen (`ROAD_IDX`, `RIVER_IDX`), `keep_out()`, `traffic_loop()`.
-- `world_island.py` (braucht numpy<2) -> `world/island.glb` (Terrain 4-m-Raster mit Hügeln/Bergkulisse/Feldern/Fluss, Wasser-Tablett, Landstraße, Brücken, Windräder `Rotor_N`), `flora.glb` + `flora.json` (Bäume als MultiMesh), `kart_dressing.glb`, `vehicles/visitor_car.glb`. `track_hillclimb.py` danach neu laufen lassen (nutzt Straße/Inselrand).
+- `world_island.py` (braucht numpy<2) -> `world/island.glb` (Terrain 4-m-Raster mit Hügeln/zerklüfteter Bergkulisse/Fluss, Wasser-Tablett, Landstraße, Brücken, Windräder `Rotor_N`), `flora.glb` + `flora.json` (Bäume als MultiMesh), `kart_dressing.glb`, `vehicles/visitor_car.glb`. `track_hillclimb.py` danach neu laufen lassen (nutzt Straße/Inselrand).
 - `world_town.py` -> `world/town.glb` (Straßen, Gehwege mit Bordstein, Zebrastreifen, Marktplatz/Brunnen/Stände, Tankstelle, Polizei, Feuerwehr, Häuser mit Läden/Blumenkästen, Cafés, Laternen `LampGlow`, Props, Hafen-Steg), `vehicles/civilcar.glb`, `police_car.glb`, `fire_truck.glb` (Blaulicht-Meshes `SirenL`/`SirenR`), `world/pedestrian.glb`, `world/town_traffic.json` (`loops`: country/town_a/town_b, `junctions`, `sidewalks`).
 - Godot: `TrafficLoop` (`loop_key`, gemeinsame Registry: Abstands-Check + Kreuzungs-Reservierung, Stillstand-Timeout, Blaulicht-Blinken + OmniLight), `Pedestrians` (MultiMesh, Shirt-Farbe je Instanz), `Flora` (MultiMesh). `CameraDirector`: WORLD schwenkbar (WASD/Rechtsklick) + Zoom (Mausrad), DOF via `CameraAttributesPractical`.
+- Look-Pass (0.20): Terrain = ein Mesh mit weich gemischten Vertex-Farben (`terrain_colors()`: Gras-Varianten, Waldboden, Ufer-Sand, Bankett) + `WorldMaterials.apply()` -> `shaders/terrain_blend.gdshader` (Fels per Hang, Gesteinsschichten, Schnee per Höhe mit Rausch-Rand; Gebirgspass `snow_height` 150) und `shaders/water_shore.gdshader` (Tiefe -> Farbe, Uferschaum, nur Insel/Pass, nicht Stadt-Brunnen). Terrain-Faces CCW (Normale oben, sonst Backface-Culling im Shader). `flora.json`: TreeA/B/C, Pine/PineB, Grass/GrassB, FlowerY/W/P (kein Schatten), RockA/B, Bush. `build_shore()`: Stege + Ruderboote am Fluss, Holzzäune. Stadt: `parasol()`, `parked_car()`.
 - Licht: `DioramaWorld._build_environment` (ACES, SSAO, SSIL, Glow Screen-Blend, Schatten 420 m / 8k, Nebel mit Luftperspektive). Test: `tests/town_test.gd`. Screens: `tools/screenshot_world.gd`.
 
 ## Multiplayer (vorbereitet, Godot High-Level MP / Steam P2P)

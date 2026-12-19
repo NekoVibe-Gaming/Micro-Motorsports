@@ -5,6 +5,8 @@ extends Node3D
 
 @export var mesh_scene: PackedScene
 @export_file("*.json") var points_json: String = ""
+## Sichtweite für Gras/Blumen-MultiMeshes (m, Abstand zum AABB-Zentrum der ganzen Gruppe).
+@export var grass_range: float = 900.0
 
 
 func _ready() -> void:
@@ -26,5 +28,11 @@ func _ready() -> void:
 		var inst := MultiMeshInstance3D.new()
 		inst.name = kind
 		inst.multimesh = mm
+		if kind.begins_with("Grass") or kind.begins_with("Flower"):
+			# Bodendecker: kein Schattenwurf, blendet in der Ferne aus (Tausende Instanzen)
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			inst.visibility_range_end = grass_range
+			inst.visibility_range_end_margin = grass_range * 0.25
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(inst)
 	src.free()

@@ -83,6 +83,7 @@ func _ready() -> void:
 	_build_environment()
 	var island := island_scene.instantiate()
 	add_child(island)
+	WorldMaterials.apply(island)
 	for r in island.find_children("Rotor_*", "", true, false):
 		_rotors.append(r as Node3D)
 	add_child(track_scene.instantiate())
@@ -357,6 +358,7 @@ func _build_mountain_region() -> void:
 	m.name = "MountainRegion"
 	m.position = mountain_position
 	add_child(m)
+	WorldMaterials.apply(m, 150.0)
 	_collect_spectators(m)
 	photo_flash = PhotoFlash.new()
 	photo_flash.name = "PhotoFlash"
@@ -461,11 +463,11 @@ func _build_environment() -> void:
 	e.ambient_light_energy = 0.55
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.95
+	e.tonemap_exposure = 0.9
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
-	e.ssao_radius = 1.4
-	e.ssao_intensity = 2.4
+	e.ssao_radius = 2.0
+	e.ssao_intensity = 3.0
 	e.ssao_power = 1.6
 	e.ssao_detail = 0.6
 	e.ssil_enabled = true
@@ -484,8 +486,8 @@ func _build_environment() -> void:
 		e.set_glow_level(lv, [0.0, 1.0, 0.8, 0.9, 0.6, 0.0, 0.0][lv])
 	e.adjustment_enabled = true
 	e.adjustment_brightness = 1.02
-	e.adjustment_contrast = 1.14
-	e.adjustment_saturation = 1.2
+	e.adjustment_contrast = 1.18
+	e.adjustment_saturation = 1.08
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.98, 0.84, 0.70)
 	e.fog_density = 0.00028

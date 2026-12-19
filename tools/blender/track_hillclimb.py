@@ -221,13 +221,26 @@ def build_terrain(step=1.4):
 				a = j * nx + i
 				faces.append((a, a + 1, a + nx + 1, a + nx))
 	o = mesh_from("Terrain", verts, faces, "Grass", 40)
-	for n in ("Rock", "Snow", "RockDark"):
-		o.data.materials.append(mat(n))
-	for f in o.data.polygons:
-		z = sum(o.data.vertices[v].co.z for v in f.vertices) / 4
-		rock = f.normal.z < 0.70 or z > HMAX + 18
-		strata = math.sin(z * 0.42 + 0.8 * math.sin(f.center.x * 0.025)) > 0.55  # Gesteinsschichten (horizontale Bänder)
-		f.material_index = 2 if z > HMAX + 30 + 6 * math.sin(f.center.x * 0.08) and f.normal.z > 0.35 else ((3 if strata else 1) if rock else 0)
+	# Weiche Vertex-Farben (Almwiese hell/dunkel, Waldboden, höher gelblich-trocken); Fels/Schnee per Pixel im Godot-Shader
+	x, y = q[:, 0], q[:, 1]
+	n1 = np.sin(x * 0.021 + np.sin(y * 0.017) * 1.6) * np.cos(y * 0.023 - 0.5)
+	n2 = np.sin((x - y) * 0.061 + 1.3) * np.cos((x + y) * 0.047)
+	t = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1)[:, None]
+	col = np.array([0.22, 0.48, 0.10]) + (np.array([0.42, 0.62, 0.15]) - np.array([0.22, 0.48, 0.10])) * t(-0.2, 0.9, n1 + 0.3 * n2)
+	col = col + (np.array([0.12, 0.32, 0.09]) - col) * t(0.2, 0.9, -n1 - 0.5 * n2) * 0.6
+	col = col + (np.array([0.55, 0.56, 0.26]) - col) * t(HMAX - 20, HMAX + 25, hz + 8 * n2) * 0.7
+	me = o.data
+	me.materials.clear()
+	tm = bpy.data.materials.get("TerrainBlend") or bpy.data.materials.new("TerrainBlend")
+	tm.use_nodes = True
+	vc = tm.node_tree.nodes.new("ShaderNodeVertexColor")
+	vc.layer_name = "Col"
+	tm.node_tree.links.new(vc.outputs["Color"], tm.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+	me.materials.append(tm)
+	ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+	rgba = np.ones((len(verts), 4), dtype=np.float32)
+	rgba[:, :3] = col
+	ca.data.foreach_set("color", rgba.ravel())
 	return o, q, hz
 
 
