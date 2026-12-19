@@ -21,7 +21,7 @@ ROAD_CTRL = [(40, 79), (40, 68), (35, 57), (24, 52.5), (0, 52), (-30, 51), (-44,
 # Asphalt-Vorplätze (x0, z0, x1, z1)
 GARAGE_LOT = (14.8, 26.0, 36.0, 48.6)
 PIT_LANE = (9.2, 20.9, 14.8, 27.2)      # Garagen-Vorplatz -> Start/Ziel-Gerade
-WORKSHOP_LOT = (MOUNTAIN[0] - 76.0, MOUNTAIN[1] + 3.0, MOUNTAIN[0] - 51.4, MOUNTAIN[1] + 30.0)
+WORKSHOP_LOT = (MOUNTAIN[0] - 86.0, MOUNTAIN[1] + 3.0, MOUNTAIN[0] - 49.0, MOUNTAIN[1] + 36.0)   # großer Vorplatz im Bergdorf
 PADDOCK = (-6.0, 27.0, 6.5, 43.0)       # Fahrerlager (Zelte) westlich der Garage
 # Wendekreise des Deko-Verkehrs in den Vorplätzen
 TURN_R = 4.6
@@ -30,9 +30,9 @@ WORKSHOP_TURN = (MOUNTAIN[0] - 56.0, MOUNTAIN[1] + 24.0)
 # Verkehrsroute: Garagen-Vorplatz -> Landstraße -> Werkstatt-Vorplatz
 ROUTE_CTRL = [GARAGE_TURN, (23.5, 46.5), (18, 52.2)] + ROAD_CTRL[4:-2] + [(MOUNTAIN[0] - 40, MOUNTAIN[1] + 6.5),
 	(MOUNTAIN[0] - 49, MOUNTAIN[1] + 12), (MOUNTAIN[0] - 53, MOUNTAIN[1] + 18), WORKSHOP_TURN]
-# Welt: abgerundetes Rechteck (860 x 890 m) mit Bucht im Osten; Tablett (Wasser) ragt TRAY m darüber hinaus
-ISLAND_C = (0.0, -365.0)
-ISLAND_HALF = (430.0, 445.0)
+# Welt: abgerundetes Rechteck (860 x 1000 m, Gebirge am Nordrand) mit Bucht im Osten; Tablett (Wasser) ragt TRAY m darüber hinaus
+ISLAND_C = (0.0, -420.0)
+ISLAND_HALF = (430.0, 500.0)
 ISLAND_R = 90.0
 TRAY = 40.0
 BAY_C = (310.0, -430.0)
@@ -50,7 +50,7 @@ POLICE = (28.0, -300.0, 52.0, -286.0)
 FIRE = (60.0, -304.0, 90.0, -286.0)
 TOWN_RECT = (-75.0, -400.0, 150.0, -240.0)     # Bauland (Terrain eben, keine Bäume)
 KART_RECT = (-100.0, -80.0, 100.0, 100.0)      # Club-Tal (eben, Kartbahn 12 m breit bis z = -72)
-MOUNTAIN_RECT = (MOUNTAIN[0] - 100.0, MOUNTAIN[1] - 150.0, MOUNTAIN[0] + 100.0, MOUNTAIN[1] + 40.0)
+MOUNTAIN_RECT = (MOUNTAIN[0] - 205.0, MOUNTAIN[1] - 265.0, MOUNTAIN[0] + 205.0, MOUNTAIN[1] + 40.0)   # Gebirgspass (Blender-lokal x ±205, y -40..265)
 
 
 def town_streets():

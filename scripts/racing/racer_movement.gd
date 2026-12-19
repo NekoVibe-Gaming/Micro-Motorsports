@@ -9,6 +9,8 @@ extends Node3D
 signal overtake_started(target: RacerMovement, side: float)
 signal overtaken(by: RacerMovement)
 
+## Drehpunkt des Drifts (Vorderachse, lokal).
+const DRIFT_PIVOT := Vector3(0, 0, -1.1)
 const SYNC_PROPS: PackedStringArray = ["track_progress", "lane_offset", "current_speed", "steer_angle", "lap"]
 
 @export var track: TrackController
@@ -44,10 +46,21 @@ const SYNC_PROPS: PackedStringArray = ["track_progress", "lane_offset", "current
 ## Fallback ohne Ideallinien-Daten: Anteil der Kurveninnenseite.
 @export var ideal_line_share: float = 0.55
 
+@export_group("Schotter / Drift")
+## Max. Heck-Ausbrechen (rad) auf losem Untergrund (TrackController.surface_grip < 1); 0 = aus.
+@export var drift_max: float = 0.62
+## Feder-Dämpfer des Driftwinkels (unterdämpft -> Heck pendelt nach).
+@export var drift_stiffness: float = 7.0
+@export var drift_damping: float = 3.2
+## Querlast-Anteil (v²·k / Grip), ab dem das Heck kommt.
+@export_range(0.0, 1.0, 0.05) var drift_onset: float = 0.35
+
 @export_group("Spieler-Eingabe")
 @export var action_left: StringName = &"ui_left"
 @export var action_right: StringName = &"ui_right"
 @export var action_brake: StringName = &"ui_down"
+## Handbremse: provoziert Heck-Ausbrechen (nur Schotter), kostet Tempo.
+@export var action_handbrake: StringName = &"ui_select"
 
 # --- synchronisiert ---
 var track_progress: float = 0.0
@@ -71,6 +84,10 @@ var player_lane_input: float = 0.0
 var lateral_velocity: float = 0.0
 ## 0..1: aktuelle Windschatten-Stärke (HUD/Kamera).
 var slipstream: float = 0.0
+## Driftwinkel des Fahrzeugs gegen die Fahrtrichtung (rad, + = Bug nach links), lokal aus synchronisierten Werten.
+var drift_angle: float = 0.0
+var handbrake: bool = false
+var _drift_vel: float = 0.0
 var _overtaking: RacerMovement
 var _gap_lane: float = 0.0
 var _prev_lane: float = 0.0
@@ -114,6 +131,8 @@ func place_on_grid(s: float, h: float) -> void:
 	lane_offset = h
 	target_lane = h
 	lateral_velocity = 0.0
+	drift_angle = 0.0
+	_drift_vel = 0.0
 	_overtaking = null
 	current_speed = 0.0
 	finished = false
@@ -159,6 +178,10 @@ func _simulate(delta: float) -> void:
 		d += step
 	if not is_ai and Input.is_action_pressed(action_brake):
 		target = minf(target, current_speed * 0.5)
+	handbrake = not is_ai and track.surface_grip < 1.0 and InputMap.has_action(action_handbrake) and Input.is_action_pressed(action_handbrake)
+	var slide := drift_amount()
+	if handbrake or slide > 0.0:  # Querrutschen radiert Tempo
+		target = minf(target, current_speed - (3.5 if handbrake else 1.6 * slide) * delta)
 	# Windschatten: direkt hinter einem Gegner -> höherer Top-Speed auf Geraden
 	slipstream = _slipstream_factor()
 	if slipstream > 0.0 and target >= v_max * 0.98:
@@ -293,12 +316,34 @@ func _update_lane(delta: float) -> void:
 	var want := clampf((target_lane - lane_offset) * 2.0, -v_lat_max, v_lat_max)
 	lateral_velocity = move_toward(lateral_velocity, want, lateral_accel * delta)
 	_prev_lane = lane_offset
-	lane_offset = clampf(lane_offset + lateral_velocity * delta, -lim, lim)
+	# Heck draußen: Fahrzeug schiebt zur Kurvenaußenseite (Spieler muss gegenhalten, KI korrigiert über target_lane)
+	var push := -signf(drift_angle) * drift_amount() * 1.4
+	lane_offset = clampf(lane_offset + (lateral_velocity + push) * delta, -lim, lim)
 	if absf(lane_offset) >= lim:
 		lateral_velocity = 0.0
 	var k_now := track.curvature_at(track_progress)
 	# Lenkwinkel -1..1: Kurve (Links = negativ) + Querbewegung
-	steer_angle = clampf(-k_now * 6.0 + lateral_velocity * 0.22, -1.0, 1.0)
+	steer_angle = clampf(-k_now * 6.0 + lateral_velocity * 0.22 + drift_angle * 1.8, -1.0, 1.0)  # Gegenlenken im Drift
+
+
+## 0..1: Anteil des aktuellen Driftwinkels am Maximum.
+func drift_amount() -> float:
+	return clampf(absf(drift_angle) / drift_max, 0.0, 1.0) if drift_max > 0.0 else 0.0
+
+
+## Heck-Ausbrechen auf Schotter: Querlast über Grip -> Ziel-Driftwinkel, Feder-Dämpfer (pendelt nach).
+func _update_drift(delta: float, s: float) -> void:
+	var goal := 0.0
+	if drift_max > 0.0 and track.surface_grip < 1.0:
+		var k := track.curvature_at(s + current_speed * 0.2)
+		var limit := stat(&"cornering_grip", cornering_grip) * 9.81 * 1.6 * track.surface_grip
+		var load := current_speed * current_speed * absf(k) / maxf(limit, 0.1)
+		var amt := smoothstep(drift_onset, 1.0, load) * clampf((current_speed - 4.0) / 8.0, 0.0, 1.0)
+		if handbrake:
+			amt = minf(amt * 1.4 + 0.35 * clampf(current_speed / 15.0, 0.0, 1.0), 1.25)
+		goal = signf(k) * drift_max * amt
+	_drift_vel += ((goal - drift_angle) * drift_stiffness - _drift_vel * drift_damping) * delta
+	drift_angle = clampf(drift_angle + _drift_vel * delta, -drift_max * 1.3, drift_max * 1.3)
 
 
 ## 1 auf Curbs (Fahrbahnrand in Kurven), sonst 0 – für Kamera-Rütteln.
@@ -335,7 +380,11 @@ func _apply_pose(delta: float) -> void:
 	var t := track.sample_transform(s, lane_offset)
 	# Fahrtrichtung inkl. Spurwechsel: kleiner Gierwinkel zur Querbewegung
 	var yaw := -atan2(lateral_velocity, maxf(current_speed, 2.0))
-	t.basis = t.basis * Basis(Vector3.UP, clampf(yaw, -0.35, 0.35))
+	if racing:
+		_update_drift(delta, s)
+	var drift_b := Basis(Vector3.UP, drift_angle)
+	t.origin += t.basis * (DRIFT_PIVOT - drift_b * DRIFT_PIVOT)  # um die Vorderachse drehen: Heck schwenkt aus
+	t.basis = t.basis * Basis(Vector3.UP, clampf(yaw, -0.35, 0.35)) * drift_b
 	global_transform = global_transform.interpolate_with(t, minf(1.0, delta * 20.0)) if racing else t
 	if vehicle:
 		vehicle.set_steer(steer_angle)

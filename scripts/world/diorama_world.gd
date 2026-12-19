@@ -21,7 +21,7 @@ signal race_ended(results: Array[Dictionary])
 @export var mountain_position: Vector3 = Vector3(0, 0, -660)
 @export var workshop_position: Vector3 = Vector3(-64, 0, -646)
 @export var gravel_grip: float = 0.8
-@export_group("Welt (860 x 890 m: Terrain, Landstraße, Kleinstadt, Deko)")
+@export_group("Welt (860 x 1000 m: Terrain, Landstraße, Kleinstadt, Deko)")
 ## Diorama-Insel + Hauptstraße/Vorplätze (tools/blender/world_island.py, Layout in world_layout.py).
 @export var island_scene: PackedScene = preload("res://assets/models/world/island.glb")
 @export var kart_dressing_scene: PackedScene = preload("res://assets/models/world/kart_dressing.glb")
@@ -69,6 +69,8 @@ var town_traffic: Array[TrafficLoop] = []
 var pedestrians: Pedestrians
 var _rotors: Array[Node3D] = []
 var spectators: Array[Node3D] = []
+## Fotoblitze an den Zuschauergruppen des Gebirgspasses (folgt im Bergrennen dem Spieler).
+var photo_flash: PhotoFlash
 var _rally_spot: Node3D
 var _workshop: Node3D
 var _home_cam: Array[Vector3] = []
@@ -283,6 +285,7 @@ func _begin_race(rng_seed: int) -> void:
 			hud.prize = EconomyManager.award_place(place))
 	track.race_finished.connect(func(res: Array[Dictionary]) -> void: race_ended.emit(res))
 	camera.follow = player_racer
+	photo_flash.target = player_racer if hc else null
 	camera.go_to(CameraDirector.Mode.RACE)
 	track.start_race()
 	race_started.emit(player_racer)
@@ -292,6 +295,7 @@ func end_race() -> void:
 	if not in_race:
 		return
 	in_race = false
+	photo_flash.target = null
 	var mine := active_vehicle()
 	mine.get_parent().remove_child(mine)
 	mine.transform = Transform3D.IDENTITY
@@ -354,6 +358,13 @@ func _build_mountain_region() -> void:
 	m.position = mountain_position
 	add_child(m)
 	_collect_spectators(m)
+	photo_flash = PhotoFlash.new()
+	photo_flash.name = "PhotoFlash"
+	add_child(photo_flash)
+	var groups: Array[Node3D] = []
+	for n in m.find_children("Spectators_*", "", true, false):
+		groups.append(n as Node3D)
+	photo_flash.setup(groups)
 	_workshop = workshop_scene.instantiate() as Node3D
 	_workshop.position = workshop_position
 	add_child(_workshop)
