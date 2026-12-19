@@ -1,7 +1,7 @@
 # Motorsport Legacy – Claude-Regeln (Godot 4.4, GDScript)
 
 ## Vision
-Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / Circuit Superstars), ~45° Kamera, Golden Hour, Low-Poly.
+Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / Circuit Superstars), ~45° Kamera, Golden Hour, Low-/Mid-Poly mit Bevels.
 - Feste Diorama-Map (Heim-Garage, Strecken, Spezialisten Motor/Reifen/Aero). Deko-Verkehr auf festen `Path3D`.
 - Eigener sichtbarer Fahrer (Helm, Anzug), neigt sich beim Lenken.
 - Teile ändern Stats (`top_speed`, `acceleration`, `cornering_grip`, `braking`, `weight`), Meshes und Motorsound.
@@ -12,6 +12,21 @@ Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / 
 - Daten als `.tres`: `PartResource` (scripts/vehicles/part_resource.gd), `ManufacturerResource`, Rennserien.
 - Fahrzeug: `ModularVehicle` (scripts/vehicles/modular_vehicle.gd) – Marker3D-Mounts, Stats, DriverNode-Neigung.
 - Kleine getrennte Scripts: CareerManager, GarageController, VehicleController, AIRacer, TrackSpline, ShopSpecialist.
+
+## Assets (Blender -> Godot)
+- Keine Asset-Packs (kein Kenney). Alle Modelle eigen, in Blender per Python-Skript (`tools/blender/*.py`, headless reproduzierbar) -> `.glb` nach `res://assets/models/`.
+- Blender: Fahrzeug schaut nach **+Y** (glTF-Export Y-up -> Godot **-Z** vorne, +X rechts). Maßstab 1 BU = 1 m, Transforms/Modifier beim Export angewendet.
+- Origin: Fahrzeuge/Gebäude Bodenmitte (0,0,0); Räder Radzentrum; Teile am Montagepunkt.
+- Mountpoints als Empties `Mount_<CATEGORY>[_<POS>]` im Chassis-`.glb` (z. B. `Mount_ENGINE`, `Mount_AERO`, `Mount_TIRES_FL`, `Mount_DRIVER`) -> in Godot `Marker3D` an gleicher Position.
+- Lackierbare Flächen als eigenes Mesh (`Body`, Slot `Paint`) für `paint_targets`. Material-Slots: Paint, Accent, Frame, Seat, Tire, Rim, Engine, Exhaust, Suit, SuitAccent, Helmet, Visor, Gloves.
+- Starter-Kart: `assets/models/karts/starter/` (Skript `tools/blender/kart_starter.py`).
+
+## Multiplayer (vorbereitet, Godot High-Level MP / Steam P2P)
+- Host-authoritative P2P (`ENetMultiplayerPeer` / `SteamMultiplayerPeer`), kein dedizierter Server.
+- Lobby-Beitritt: Fahrzeug-Konfig (PartResource-IDs + Fahrer-Farben) einmalig als Dictionary, lokal am `ModularVehicle` zusammengebaut.
+- Im Rennen per `MultiplayerSynchronizer` nur `track_progress`, `lane_offset`, `current_speed`, `steer_angle`.
+- Host füllt leere Startplätze mit `AIRacer`-Bots.
+- Alles Netzwerk/Lobby gekapselt in Autoload `NetworkManager.gd`. SP = lokaler Host ohne Peers, gleiche Renn-/Fahrzeuglogik.
 
 ## Arbeitsregeln
 1. Kein Full-File-Rewrite bei Änderungen; nur geänderte Funktion ±2 Zeilen.
