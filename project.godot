@@ -21,6 +21,7 @@ Fleet="*res://autoload/fleet.gd"
 Weather="*res://autoload/weather.gd"
 Steam="*res://autoload/steam.gd"
 EconomyManager="*res://autoload/economy_manager.gd"
+NetworkManager="*res://autoload/network_manager.gd"
 
 [display]
 window/size/viewport_width=1920

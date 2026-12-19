@@ -14,12 +14,18 @@ signal race_ended(results: Array[Dictionary])
 @export var laps: int = 3
 @export var player_name: String = "Du"
 @export var player_color: Color = Color("e8541a")
+@export var player_suit: Color = Color("2b3a55")
+@export var player_helmet: Color = Color("f2f2f2")
 
 const AI_COLORS: Array[Color] = [Color("1f6fd8"), Color("2fae4f"), Color("f2c230"), Color("c23bd4"), Color("2bc4c4"), Color("e8e8e8"), Color("222222")]
 const AI_NAMES: PackedStringArray = ["Mila", "Jonas", "Rico", "Fenja", "Kalle", "Ines", "Bo"]
 
-## Vom NetworkManager befüllt: Lobby-Konfigs der Peers {"peer_id": int, "name": String, "parts": [ids], "color": Color}.
+## Menschliche Fahrer fürs nächste Rennen (NetworkManager.humans(): {"peer_id", "name", "parts", "color", "suit", "helmet"}).
+## Leer = Solo (nur lokaler Spieler).
 var peer_configs: Array[Dictionary] = []
+var lobby: LobbyOverlay
+## Karts der Mitspieler neben dem eigenen Stellplatz (peer_id -> Kart).
+var guest_karts: Dictionary[int, ModularVehicle] = {}
 
 var camera: CameraDirector
 var ui: GarageUI
@@ -39,7 +45,7 @@ func _ready() -> void:
 	_garage.position = garage_position
 	add_child(_garage)
 	_kart_spot = _garage.find_child("Mount_KART", true, false)
-	kart = KartFactory.build({"color": player_color})
+	kart = KartFactory.build(local_config())
 	_kart_spot.add_child(kart)
 	camera = CameraDirector.new()
 	add_child(camera)
@@ -57,7 +63,40 @@ func _ready() -> void:
 	hud.visible = false
 	add_child(hud)
 	hud.back_pressed.connect(end_race)
+	lobby = LobbyOverlay.new()
+	add_child(lobby)
+	lobby.start_pressed.connect(start_race)
+	NetworkManager.set_local_config(local_config())
+	NetworkManager.lobby_changed.connect(func(_p: Dictionary) -> void: _refresh_guest_karts())
+	NetworkManager.race_start.connect(func(humans: Array[Dictionary], rng_seed: int) -> void:
+		peer_configs = humans
+		_begin_race(rng_seed))
 	camera.go_to(CameraDirector.Mode.WORLD, true)
+
+
+## Eigene Lobby-Konfig: eingebaute Teile + Lack- und Fahrer-Farben.
+func local_config() -> Dictionary:
+	return {"name": player_name, "parts": KartFactory.loadout_of(kart) if kart else KartFactory.DEFAULT_LOADOUT,
+		"color": player_color, "suit": player_suit, "helmet": player_helmet}
+
+
+## Mitspieler-Karts in der Garage spiegeln (neu gebaut bei jeder Lobby-Änderung, z. B. Teilewechsel).
+func _refresh_guest_karts() -> void:
+	for k: ModularVehicle in guest_karts.values():
+		k.queue_free()
+	guest_karts.clear()
+	if in_race:
+		return
+	var i := 0
+	for h in NetworkManager.humans():
+		if h.peer_id == multiplayer.get_unique_id():
+			continue
+		var g := KartFactory.build(h)
+		g.name = "Guest%d" % h.peer_id
+		g.position = Vector3((1.0 if i % 2 == 0 else -1.0) * (1.7 + 1.7 * (i / 2)), 0, 0)
+		_kart_spot.add_child(g)
+		guest_karts[h.peer_id] = g
+		i += 1
 
 
 func enter_world() -> void:
@@ -70,44 +109,65 @@ func enter_garage() -> void:
 	camera.go_to(CameraDirector.Mode.GARAGE)
 
 
+## SP: sofort starten. MP: nur der Host startet, alle Peers bauen dieselbe Aufstellung über NetworkManager.race_start.
 func start_race() -> void:
+	if in_race:
+		return
+	if NetworkManager.online:
+		if not NetworkManager.start_race():
+			ui.show_hint("Der Host startet das Rennen")
+		return
+	peer_configs = []
+	_begin_race(randi())
+
+
+func _begin_race(rng_seed: int) -> void:
 	if in_race:
 		return
 	in_race = true
 	ui.hide_all()
+	lobby.hide_all()
+	_refresh_guest_karts()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
 	track = TrackController.new()
 	track.name = "TrackController"
 	track.laps = laps
 	add_child(track)
-	# Startaufstellung: Peers + Spieler vorn in der Mitte, KI füllt auf (Host-Logik; SP = keine Peers).
-	var slots := grid_size
+	# Startaufstellung (auf allen Peers identisch, Knotennamen = Sync-Pfade): Menschen nach peer_id ab Platz 3
+	# (bzw. so weit vorn wie nötig), KI füllt bis grid_size auf. Solo = nur der lokale Spieler.
+	var my_id := multiplayer.get_unique_id()
+	var humans: Array[Dictionary] = peer_configs.duplicate()
+	if humans.is_empty():
+		humans.append({"peer_id": my_id})
+	var slots := maxi(grid_size, humans.size())
+	var first_human := clampi(2, 0, slots - humans.size())
 	var ai_i := 0
-	var player_slot := mini(2, slots - 1)
-	var peer_i := 0
 	for i in slots:
 		var r := RacerMovement.new()
 		r.name = "Racer%d" % i
 		r.track = track
-		if i == player_slot:
-			player_racer = r
-			r.racer_name = player_name
+		var h := i - first_human
+		if h >= 0 and h < humans.size():
+			var cfg := humans[h]
+			var pid: int = cfg.get("peer_id", 1)
 			r.is_ai = false
-			kart.get_parent().remove_child(kart)
-			kart.transform = Transform3D.IDENTITY
-			r.vehicle = kart
-			r.add_child(kart)
-		elif peer_i < peer_configs.size():
-			var cfg := peer_configs[peer_i]
-			peer_i += 1
-			r.racer_name = cfg.get("name", "Peer")
-			r.is_ai = false
-			r.set_multiplayer_authority(cfg.get("peer_id", 1))
-			r.vehicle = KartFactory.build(cfg)
+			r.set_multiplayer_authority(pid)
+			if pid == my_id:
+				player_racer = r
+				r.racer_name = player_name
+				kart.get_parent().remove_child(kart)
+				kart.transform = Transform3D.IDENTITY
+				r.vehicle = kart
+			else:
+				r.racer_name = cfg.get("name", "Peer")
+				r.vehicle = KartFactory.build(cfg)
 			r.add_child(r.vehicle)
 		else:
 			r.racer_name = AI_NAMES[ai_i % AI_NAMES.size()]
-			r.pace = randf_range(0.95, 1.0)
-			r.vehicle = KartFactory.build({"parts": _random_loadout(), "color": AI_COLORS[ai_i % AI_COLORS.size()]})
+			r.pace = rng.randf_range(0.95, 1.0)
+			r.vehicle = KartFactory.build({"parts": _random_loadout(rng), "color": AI_COLORS[ai_i % AI_COLORS.size()],
+				"suit": AI_COLORS[(ai_i + 3) % AI_COLORS.size()]})
 			r.add_child(r.vehicle)
 			ai_i += 1
 		add_child(r)
@@ -138,6 +198,8 @@ func end_race() -> void:
 	player_racer = null
 	camera.follow = null
 	hud.visible = false
+	lobby.open(false)
+	_refresh_guest_karts()
 	enter_garage()
 
 
@@ -145,16 +207,18 @@ func end_race() -> void:
 func _on_part_chosen(p: PartResource) -> void:
 	if EconomyManager.buy(p):
 		kart.install(p)
+		NetworkManager.set_local_config(local_config())
 	else:
 		ui.show_hint("Zu wenig Geld: %s kostet %d $" % [p.display_name, p.price])
 	ui.refresh_shop()
 	ui._on_stats(kart.stats)
 
 
-func _random_loadout() -> Array[StringName]:
+func _random_loadout(rng: RandomNumberGenerator) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for cat in KartFactory.SLOT_CATEGORIES:
-		ids.append(KartFactory.parts_for(cat).pick_random().id)
+		var opts := KartFactory.parts_for(cat)
+		ids.append(opts[rng.randi_range(0, opts.size() - 1)].id)
 	return ids
 
 

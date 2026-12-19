@@ -35,7 +35,8 @@ Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / 
 - Im Rennen per `MultiplayerSynchronizer` nur `track_progress`, `lane_offset`, `current_speed`, `steer_angle`, `lap` (`RacerMovement.SYNC_PROPS`, Synchronizer via `create_synchronizer()`).
 - Racing: `TrackController` (scripts/racing/track_controller.gd: Runden, Zeiten, Platzierung) + `RacerMovement` (Spline-Fahrt, h_offset-Überholen, KI). Test: `scenes/test/track_test.tscn`, `tests/race_test.gd`.
 - Host füllt leere Startplätze mit `AIRacer`-Bots.
-- Alles Netzwerk/Lobby gekapselt in Autoload `NetworkManager.gd`. SP = lokaler Host ohne Peers, gleiche Renn-/Fahrzeuglogik.
+- Alles Netzwerk/Lobby gekapselt in Autoload `NetworkManager` (autoload/network_manager.gd: host 7777 / join IP, `players`, `race_start(humans, rng_seed)`). SP = OfflineMultiplayerPeer, gleiche Renn-/Fahrzeuglogik.
+- `LobbyOverlay` (scripts/garage/lobby_overlay.gd): Solo / Hosten / Beitreten, Spielerliste, Host-Rennstart. Gast-Karts stehen neben `Mount_KART`. Test: 2 Prozesse `tests/lobby_test.gd -- host|client`.
 
 ## Arbeitsregeln
 1. Kein Full-File-Rewrite bei Änderungen; nur geänderte Funktion ±2 Zeilen.

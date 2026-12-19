@@ -76,7 +76,7 @@ static func parts_for(cat: PartResource.Category) -> Array[PartResource]:
 	return catalog().filter(func(p: PartResource) -> bool: return p.category == cat)
 
 
-## Baut ein Kart; config = {"parts": [ids], "color": Color} (gleiches Format wie Lobby-Konfig im MP).
+## Baut ein Kart; config = {"parts": [ids], "color": Color, "suit": Color, "helmet": Color} (gleiches Format wie Lobby-Konfig im MP).
 static func build(config: Dictionary = {}) -> ModularVehicle:
 	var v := ModularVehicle.new()
 	v.name = "Kart"
@@ -105,7 +105,23 @@ static func build(config: Dictionary = {}) -> ModularVehicle:
 	paint.category = PartResource.Category.PAINT
 	paint.paint_color = config.get("color", Color("e8541a"))
 	v.starting_parts.append(paint)
+	apply_driver_colors(v, config)
 	return v
+
+
+## Fahrer-Farben aus der Konfig ("suit", "helmet") auf die Material-Slots Suit/Helmet legen.
+static func apply_driver_colors(v: ModularVehicle, config: Dictionary) -> void:
+	if v.driver_node == null:
+		return
+	var slots := {"Suit": config.get("suit"), "Helmet": config.get("helmet")}
+	for mi: MeshInstance3D in v.driver_node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s)
+			var c: Variant = slots.get(base.resource_name if base else "")
+			if c is Color and base is StandardMaterial3D:
+				var m := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.albedo_color = c
+				mi.set_surface_override_material(s, m)
 
 
 static func loadout_of(v: ModularVehicle) -> Array[StringName]:
