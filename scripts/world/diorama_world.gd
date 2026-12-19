@@ -18,16 +18,24 @@ signal race_ended(results: Array[Dictionary])
 @export var transporter_scene: PackedScene = preload("res://assets/models/vehicles/transporter.glb")
 @export_file("*.json") var hillclimb_json: String = "res://assets/models/tracks/hillclimb/hillclimb_centerline.json"
 ## Region-Ursprung (Blender-Origin der Bergstrecke), Werkstatt am Bergfuß, Tor Richtung Berg (-Z).
-@export var mountain_position: Vector3 = Vector3(0, 0, -60)
-@export var workshop_position: Vector3 = Vector3(-64, 0, -46)
+@export var mountain_position: Vector3 = Vector3(0, 0, -660)
+@export var workshop_position: Vector3 = Vector3(-64, 0, -646)
 @export var gravel_grip: float = 0.8
-@export_group("Welt (Insel, Hauptstraße, Deko)")
+@export_group("Welt (860 x 890 m: Terrain, Landstraße, Kleinstadt, Deko)")
 ## Diorama-Insel + Hauptstraße/Vorplätze (tools/blender/world_island.py, Layout in world_layout.py).
 @export var island_scene: PackedScene = preload("res://assets/models/world/island.glb")
 @export var kart_dressing_scene: PackedScene = preload("res://assets/models/world/kart_dressing.glb")
 @export var visitor_car_scene: PackedScene = preload("res://assets/models/vehicles/visitor_car.glb")
-## Deko-Verkehr auf der Hauptstraße: Garagen-Vorplatz <-> Schotter-Tuner (rechte Spur + Wendekreise).
-@export_file("*.json") var traffic_json: String = "res://assets/models/world/main_road.json"
+## Kleinstadt Talhausen (tools/blender/world_town.py) + Verkehr/Passanten-Wege.
+@export var town_scene: PackedScene = preload("res://assets/models/world/town.glb")
+@export var flora_scene: PackedScene = preload("res://assets/models/world/flora.glb")
+@export_file("*.json") var flora_json: String = "res://assets/models/world/flora.json"
+@export var civil_car_scene: PackedScene = preload("res://assets/models/vehicles/civilcar.glb")
+@export var police_scene: PackedScene = preload("res://assets/models/vehicles/police_car.glb")
+@export var fire_scene: PackedScene = preload("res://assets/models/vehicles/fire_truck.glb")
+@export var pedestrian_scene: PackedScene = preload("res://assets/models/world/pedestrian.glb")
+## Verkehr: Landstraße Garage <-> Schotter-Tuner ("country") + zwei Stadt-Blockschleifen, gemeinsame Kreuzungen.
+@export_file("*.json") var traffic_json: String = "res://assets/models/world/town_traffic.json"
 @export var parked_transporter: Transform3D = Transform3D(Basis.IDENTITY, Vector3(33, 0.05, 33))
 @export_group("")
 @export var laps: int = 3
@@ -57,6 +65,9 @@ var in_race: bool = false
 var event: StringName = &"kart"
 var rally: ModularVehicle
 var traffic: TrafficLoop
+var town_traffic: Array[TrafficLoop] = []
+var pedestrians: Pedestrians
+var _rotors: Array[Node3D] = []
 var spectators: Array[Node3D] = []
 var _rally_spot: Node3D
 var _workshop: Node3D
@@ -68,8 +79,12 @@ var _kart_spot: Node3D
 
 func _ready() -> void:
 	_build_environment()
-	add_child(island_scene.instantiate())
+	var island := island_scene.instantiate()
+	add_child(island)
+	for r in island.find_children("Rotor_*", "", true, false):
+		_rotors.append(r as Node3D)
 	add_child(track_scene.instantiate())
+	_build_town()
 	var deco := kart_dressing_scene.instantiate()
 	deco.name = "KartDressing"
 	add_child(deco)
@@ -92,10 +107,10 @@ func _ready() -> void:
 	camera.garage_target = k + Vector3(-0.9, 0.2, 0.4)
 	camera.garage_eye = k + Vector3(2.3, 1.9, -4.6)
 	_home_cam = [camera.garage_target, camera.garage_eye]
-	# Welt-Übersicht: Insel mit Küste, Club-Tal vorn, Gebirge mit Serpentinen dahinter
-	camera.world_eye = Vector3(34, 150, 128)
-	camera.world_target = Vector3(-6, 0, -50)
-	camera.world_fov = 44.0
+	# Welt-Übersicht: Club-Tal vorn, Landstraße mit Flussbrücke zur Kleinstadt (WASD/Rechtsklick ziehen, Mausrad zoomt)
+	camera.world_target = Vector3(-10, 0, -60)
+	camera.world_offset = Vector3(70, 190, 200)
+	camera.world_fov = 40.0
 	ui = GarageUI.new()
 	add_child(ui)
 	ui.set_vehicle(kart)
@@ -345,14 +360,41 @@ func _build_mountain_region() -> void:
 	_rally_spot = _workshop.find_child("Mount_CAR", true, false)
 	rally = RallyFactory.build({"parts": RallyFactory.DEFAULT_LOADOUT, "color": player_color, "suit": player_suit, "helmet": player_helmet})
 	_rally_spot.add_child(rally)
-	traffic = TrafficLoop.new()
-	traffic.name = "Traffic"
-	traffic.path_json = traffic_json
-	traffic.vehicle_scenes = [transporter_scene, visitor_car_scene, visitor_car_scene]
-	traffic.tints = [Color("e8541a"), Color("f2c230"), Color("1f6fd8"), Color("1f6fd8"), Color("e8e8e8"), Color("2fae4f")]
-	traffic.count = 6
-	traffic.speed = 8.0
-	add_child(traffic)
+	traffic = _traffic("Traffic", "country", [transporter_scene, civil_car_scene, visitor_car_scene, police_scene, civil_car_scene,
+		transporter_scene, visitor_car_scene, civil_car_scene, fire_scene, civil_car_scene, visitor_car_scene, civil_car_scene], 14.0)
+
+
+## Kleinstadt + Flora + Stadtverkehr (Polizei/Feuerwehr mit Blaulicht) + Passanten.
+func _build_town() -> void:
+	var town := town_scene.instantiate()
+	town.name = "Town"
+	add_child(town)
+	var flora := Flora.new()
+	flora.name = "Flora"
+	flora.mesh_scene = flora_scene
+	flora.points_json = flora_json
+	add_child(flora)
+	town_traffic = [_traffic("TownTrafficA", "town_a", [police_scene, civil_car_scene, visitor_car_scene, civil_car_scene], 8.0),
+		_traffic("TownTrafficB", "town_b", [fire_scene, civil_car_scene, civil_car_scene, visitor_car_scene, civil_car_scene], 8.0)]
+	pedestrians = Pedestrians.new()
+	pedestrians.name = "Pedestrians"
+	pedestrians.mesh_scene = pedestrian_scene
+	pedestrians.path_json = traffic_json
+	add_child(pedestrians)
+
+
+func _traffic(n: String, key: String, scenes: Array[PackedScene], v: float) -> TrafficLoop:
+	var t := TrafficLoop.new()
+	t.name = n
+	t.path_json = traffic_json
+	t.loop_key = key
+	t.vehicle_scenes = scenes
+	t.untinted = [police_scene, fire_scene]
+	t.tints = [Color("e8541a"), Color("f2c230"), Color("1f6fd8"), Color("c23b3b"), Color("e8e8e8"), Color("2fae4f"), Color("26a6a6")]
+	t.count = scenes.size()
+	t.speed = v
+	add_child(t)
+	return t
 
 
 ## Zuschauergruppen (Spectators_*) einer Region fürs Hüpfen registrieren.
@@ -369,6 +411,8 @@ func _process(delta: float) -> void:
 	for i in spectators.size():
 		var sp := spectators[i]
 		sp.position.y = float(sp.get_meta(&"y0")) + absf(sin(_clock * 5.0 + i * 1.7)) * amp
+	for i in _rotors.size():
+		_rotors[i].rotate_object_local(Vector3.BACK, delta * (1.1 + 0.15 * i))
 
 
 func _build_environment() -> void:
@@ -380,9 +424,14 @@ func _build_environment() -> void:
 	sun.light_energy = 2.1
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 1.0
-	sun.shadow_blur = 0.6
+	sun.shadow_blur = 1.4
+	sun.shadow_bias = 0.04
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 250.0
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.45
+	sun.directional_shadow_max_distance = 420.0
 	add_child(sun)
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.36, 0.56, 0.82)
@@ -401,23 +450,35 @@ func _build_environment() -> void:
 	e.ambient_light_energy = 0.55
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
+	e.tonemap_exposure = 0.95
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
 	e.ssao_radius = 1.4
 	e.ssao_intensity = 2.4
 	e.ssao_power = 1.6
 	e.ssao_detail = 0.6
+	e.ssil_enabled = true
+	e.ssil_radius = 4.0
+	e.ssil_intensity = 0.7
+	# Glow/Bloom: Laternen, Blaulicht, Brems-/Scheinwerfer (Emission > 1) leuchten, Szene bleibt klar
 	e.glow_enabled = true
-	e.glow_intensity = 0.25
-	e.glow_bloom = 0.04
+	e.glow_normalized = true
+	e.glow_intensity = 0.7
+	e.glow_strength = 1.05
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.15
+	e.glow_hdr_scale = 2.2
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	for lv in 7:
+		e.set_glow_level(lv, [0.0, 1.0, 0.8, 0.9, 0.6, 0.0, 0.0][lv])
 	e.adjustment_enabled = true
 	e.adjustment_brightness = 1.02
 	e.adjustment_contrast = 1.14
 	e.adjustment_saturation = 1.2
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.98, 0.84, 0.70)
-	e.fog_density = 0.0005
+	e.fog_density = 0.00028
+	e.fog_aerial_perspective = 0.2
 	e.fog_sky_affect = 0.0
 	var env := WorldEnvironment.new()
 	env.environment = e
