@@ -1,0 +1,151 @@
+class_name ModularVehicle
+extends Node3D
+## Montiert PartResources an Marker3D-Mountpoints, summiert Stats, neigt den Fahrer beim Lenken.
+
+signal part_installed(part: PartResource)
+signal part_removed(category: PartResource.Category)
+signal stats_changed(stats: Dictionary[StringName, float])
+
+@export var vehicle_class: StringName = &"kart"
+@export var base_stats: Dictionary[StringName, float] = {
+	&"top_speed": 60.0, &"acceleration": 8.0, &"cornering_grip": 1.0, &"braking": 10.0, &"weight": 150.0,
+}
+@export var mounts: Dictionary[PartResource.Category, Marker3D] = {}
+## Karosserie-Meshes, die von PAINT-Teilen eingefärbt werden.
+@export var paint_targets: Array[MeshInstance3D] = []
+@export var engine_audio: AudioStreamPlayer3D
+@export var starting_parts: Array[PartResource] = []
+
+@export_group("Driver")
+@export var driver_node: Node3D
+@export_range(0.0, 30.0, 0.5) var max_lean_deg: float = 10.0
+@export_range(0.0, 20.0, 0.5) var max_head_yaw_deg: float = 6.0
+@export_range(0.5, 20.0, 0.5) var lean_speed: float = 6.0
+
+var installed: Dictionary[PartResource.Category, PartResource] = {}
+var stats: Dictionary[StringName, float] = {}
+
+var _steer: float = 0.0
+var _lean: float = 0.0
+var _driver_rest: Basis = Basis.IDENTITY
+var _mesh_nodes: Dictionary[PartResource.Category, MeshInstance3D] = {}
+var _paint_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	if driver_node:
+		_driver_rest = driver_node.basis
+	for part in starting_parts:
+		install(part)
+	_recalc()
+
+
+func _process(delta: float) -> void:
+	if not driver_node:
+		return
+	_lean = lerpf(_lean, _steer, 1.0 - exp(-lean_speed * delta))
+	# Rollen in die Kurve (Fliehkraft nach außen = Neigung zur Kurveninnenseite), Kopf blickt leicht mit.
+	var roll := deg_to_rad(max_lean_deg) * _lean
+	var yaw := deg_to_rad(max_head_yaw_deg) * _lean
+	driver_node.basis = _driver_rest * Basis.from_euler(Vector3(0.0, yaw, roll))
+
+
+## steer: -1 (links) .. 1 (rechts). Vom VehicleController/AIRacer pro Frame gesetzt.
+func set_steer(steer: float) -> void:
+	_steer = clampf(steer, -1.0, 1.0)
+
+
+func install(part: PartResource) -> bool:
+	if part == null or not part.fits(vehicle_class):
+		return false
+	if installed.has(part.category):
+		_clear_visual(part.category)
+	installed[part.category] = part
+	_apply_visual(part)
+	_apply_audio()
+	_recalc()
+	part_installed.emit(part)
+	return true
+
+
+func uninstall(category: PartResource.Category) -> void:
+	if not installed.has(category):
+		return
+	installed.erase(category)
+	_clear_visual(category)
+	_apply_audio()
+	_recalc()
+	part_removed.emit(category)
+
+
+func get_stat(key: StringName) -> float:
+	return stats.get(key, 0.0)
+
+
+func _recalc() -> void:
+	stats = base_stats.duplicate()
+	for part: PartResource in installed.values():
+		var mods := part.get_modifiers()
+		for key: StringName in mods:
+			stats[key] = stats.get(key, 0.0) + mods[key]
+	stats_changed.emit(stats)
+
+
+func _apply_visual(part: PartResource) -> void:
+	if part.category == PartResource.Category.PAINT:
+		_apply_paint(part)
+	if part.mesh == null:
+		return
+	var marker: Marker3D = mounts.get(part.category)
+	if marker == null:
+		push_warning("ModularVehicle: kein Mountpoint für Kategorie %d" % part.category)
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Part_%s" % part.id
+	mi.mesh = part.mesh
+	mi.transform = part.mesh_transform
+	mi.material_override = part.material_override
+	marker.add_child(mi)
+	_mesh_nodes[part.category] = mi
+
+
+func _clear_visual(category: PartResource.Category) -> void:
+	if _mesh_nodes.has(category):
+		_mesh_nodes[category].queue_free()
+		_mesh_nodes.erase(category)
+	if category == PartResource.Category.PAINT:
+		for target in paint_targets:
+			target.material_override = null
+
+
+func _apply_paint(part: PartResource) -> void:
+	if part.material_override:
+		for target in paint_targets:
+			target.material_override = part.material_override
+		return
+	if _paint_mat == null:
+		_paint_mat = StandardMaterial3D.new()
+		_paint_mat.roughness = 0.55
+	_paint_mat.albedo_color = part.paint_color
+	for target in paint_targets:
+		target.material_override = _paint_mat
+
+
+func _apply_audio() -> void:
+	if engine_audio == null:
+		return
+	var pitch := 1.0
+	var stream: AudioStream = null
+	for cat: PartResource.Category in [PartResource.Category.ENGINE, PartResource.Category.EXHAUST]:
+		var part: PartResource = installed.get(cat)
+		if part == null:
+			continue
+		pitch *= part.sound_pitch
+		if part.engine_sound:
+			stream = part.engine_sound # Auspuff überschreibt Motor
+	if stream and engine_audio.stream != stream:
+		var was_playing := engine_audio.playing
+		engine_audio.stream = stream
+		if was_playing:
+			engine_audio.play()
+	engine_audio.pitch_scale = pitch
