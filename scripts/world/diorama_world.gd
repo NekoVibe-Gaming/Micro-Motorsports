@@ -2,6 +2,7 @@ class_name DioramaWorld
 extends Node3D
 ## Spielbarer Loop: Welt-Übersicht -> Heim-Garage (Teile tauschen am 3D-Kart) -> Rennen auf dem Kart-Rundkurs
 ## gegen KI (+ MP-Peers) -> Ergebnis -> zurück in die Garage.
+## Region 2 (Gebirge): Schotter-Tuner am Bergfuß (Rallye-Auto, Klasse 2) -> Hillclimb Tal -> Gipfel (Einzelstart, Bestzeit).
 
 signal race_started(player: RacerMovement)
 signal race_ended(results: Array[Dictionary])
@@ -11,6 +12,20 @@ signal race_ended(results: Array[Dictionary])
 ## Garage steht südlich der Start-/Zielgeraden, Tor Richtung Strecke (-Z).
 @export var garage_position: Vector3 = Vector3(12, 0, 37)
 @export_range(2, 8) var grid_size: int = 6
+@export_group("Region 2: Gebirge")
+@export var mountain_scene: PackedScene = preload("res://assets/models/tracks/hillclimb/hillclimb_mountain.glb")
+@export var workshop_scene: PackedScene = preload("res://assets/models/buildings/workshop_gravel.glb")
+@export var transporter_scene: PackedScene = preload("res://assets/models/vehicles/transporter.glb")
+@export_file("*.json") var hillclimb_json: String = "res://assets/models/tracks/hillclimb/hillclimb_centerline.json"
+## Region-Ursprung (Blender-Origin der Bergstrecke), Werkstatt am Bergfuß, Tor Richtung Berg (-Z).
+@export var mountain_position: Vector3 = Vector3(0, 0, -60)
+@export var workshop_position: Vector3 = Vector3(-64, 0, -46)
+@export var gravel_grip: float = 0.8
+## Deko-Verkehr Club-Tal (Heim-Garage) <-> Berg-Basis (Werkstatt), geschlossene Schleife.
+@export var traffic_points: PackedVector3Array = [Vector3(24, 0, 50), Vector3(44, 0, 34), Vector3(46, 0, 0), Vector3(42, 0, -26),
+	Vector3(10, 0, -32), Vector3(-34, 0, -34), Vector3(-56, 0, -38), Vector3(-66, 0, -34), Vector3(-58, 0, -12),
+	Vector3(-52, 0, 18), Vector3(-36, 0, 46), Vector3(-6, 0, 54)]
+@export_group("")
 @export var laps: int = 3
 @export var player_name: String = "Du"
 @export var player_color: Color = Color("e8541a")
@@ -34,6 +49,15 @@ var kart: ModularVehicle
 var track: TrackController
 var player_racer: RacerMovement
 var in_race: bool = false
+## Aktive Disziplin: &"kart" (Heim-Garage, Rundkurs) | &"hillclimb" (Schotter-Tuner, Bergrennen).
+var event: StringName = &"kart"
+var rally: ModularVehicle
+var traffic: TrafficLoop
+var spectators: Array[Node3D] = []
+var _rally_spot: Node3D
+var _workshop: Node3D
+var _home_cam: Array[Vector3] = []
+var _clock: float = 0.0
 var _garage: Node3D
 var _kart_spot: Node3D
 
@@ -47,17 +71,24 @@ func _ready() -> void:
 	_kart_spot = _garage.find_child("Mount_KART", true, false)
 	kart = KartFactory.build(local_config())
 	_kart_spot.add_child(kart)
+	_build_mountain_region()
 	camera = CameraDirector.new()
 	add_child(camera)
 	var k := _kart_spot.global_position
 	# Kart links im Bild, Werkstatt-Panel rechts; Blick von vorn-rechts durchs Tor
 	camera.garage_target = k + Vector3(-0.9, 0.2, 0.4)
 	camera.garage_eye = k + Vector3(2.3, 1.9, -4.6)
+	_home_cam = [camera.garage_target, camera.garage_eye]
+	# Welt-Übersicht: Club-Tal vorn, Gebirge mit Serpentinen dahinter
+	camera.world_eye = Vector3(30, 120, 95)
+	camera.world_target = Vector3(-4, 0, -52)
+	camera.world_fov = 44.0
 	ui = GarageUI.new()
 	add_child(ui)
 	ui.set_vehicle(kart)
 	ui.part_chosen.connect(_on_part_chosen)
 	ui.view_pressed.connect(func(garage: bool) -> void: enter_garage() if garage else enter_world())
+	ui.mountain_pressed.connect(enter_mountain_garage)
 	ui.start_race_pressed.connect(start_race)
 	hud = RaceHUD.new()
 	hud.visible = false
@@ -70,6 +101,7 @@ func _ready() -> void:
 	NetworkManager.lobby_changed.connect(func(_p: Dictionary) -> void: _refresh_guest_karts())
 	NetworkManager.race_start.connect(func(humans: Array[Dictionary], rng_seed: int) -> void:
 		peer_configs = humans
+		event = NetworkManager.event
 		_begin_race(rng_seed))
 	camera.go_to(CameraDirector.Mode.WORLD, true)
 
@@ -77,6 +109,7 @@ func _ready() -> void:
 ## Eigene Lobby-Konfig: eingebaute Teile + Lack- und Fahrer-Farben.
 func local_config() -> Dictionary:
 	return {"name": player_name, "parts": KartFactory.loadout_of(kart) if kart else KartFactory.DEFAULT_LOADOUT,
+		"rally": RallyFactory.loadout_of(rally) if rally else RallyFactory.DEFAULT_LOADOUT,
 		"color": player_color, "suit": player_suit, "helmet": player_helmet}
 
 
@@ -105,8 +138,34 @@ func enter_world() -> void:
 
 
 func enter_garage() -> void:
+	event = &"kart"
+	ui.set_factory(KartFactory, "Werkstatt")
+	ui.set_vehicle(kart)
+	camera.garage_target = _home_cam[0]
+	camera.garage_eye = _home_cam[1]
 	ui.show_garage(true)
 	camera.go_to(CameraDirector.Mode.GARAGE)
+
+
+## Spezialisten-Werkstatt am Bergfuß: Rallye-Auto tunen, Start = Bergrennen.
+func enter_mountain_garage() -> void:
+	event = &"hillclimb"
+	ui.set_factory(RallyFactory, "Schotter-Tuner")
+	ui.set_vehicle(rally)
+	var c := _rally_spot.global_position
+	camera.garage_target = c + Vector3(-1.4, 0.7, 0.2)
+	camera.garage_eye = c + Vector3(1.6, 2.4, -7.6)
+	ui.show_garage(true)
+	camera.go_to(CameraDirector.Mode.GARAGE)
+
+
+func is_hillclimb() -> bool:
+	return event == &"hillclimb"
+
+
+## Fahrzeug der aktiven Disziplin.
+func active_vehicle() -> ModularVehicle:
+	return rally if is_hillclimb() else kart
 
 
 ## SP: sofort starten. MP: nur der Host startet, alle Peers bauen dieselbe Aufstellung über NetworkManager.race_start.
@@ -114,7 +173,7 @@ func start_race() -> void:
 	if in_race:
 		return
 	if NetworkManager.online:
-		if not NetworkManager.start_race():
+		if not NetworkManager.start_race(event):
 			ui.show_hint("Der Host startet das Rennen")
 		return
 	peer_configs = []
@@ -130,9 +189,16 @@ func _begin_race(rng_seed: int) -> void:
 	_refresh_guest_karts()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
+	var hc := is_hillclimb()
+	var factory: GDScript = RallyFactory if hc else KartFactory
+	var mine := active_vehicle()
 	track = TrackController.new()
 	track.name = "TrackController"
 	track.laps = laps
+	if hc:  # offene Schotter-Etappe, Path3D region-lokal
+		track.centerline_json = hillclimb_json
+		track.position = mountain_position
+		track.surface_grip = gravel_grip
 	add_child(track)
 	# Startaufstellung (auf allen Peers identisch, Knotennamen = Sync-Pfade): Menschen nach peer_id ab Platz 3
 	# (bzw. so weit vorn wie nötig), KI füllt bis grid_size auf. Solo = nur der lokale Spieler.
@@ -156,25 +222,36 @@ func _begin_race(rng_seed: int) -> void:
 			if pid == my_id:
 				player_racer = r
 				r.racer_name = player_name
-				kart.get_parent().remove_child(kart)
-				kart.transform = Transform3D.IDENTITY
-				r.vehicle = kart
+				mine.get_parent().remove_child(mine)
+				mine.transform = Transform3D.IDENTITY
+				r.vehicle = mine
 			else:
 				r.racer_name = cfg.get("name", "Peer")
-				r.vehicle = KartFactory.build(cfg)
+				var vc := cfg.duplicate()
+				if hc:
+					vc["parts"] = cfg.get("rally", RallyFactory.DEFAULT_LOADOUT)
+				r.vehicle = factory.call(&"build", vc)
 			r.add_child(r.vehicle)
 		else:
 			r.racer_name = AI_NAMES[ai_i % AI_NAMES.size()]
 			r.pace = rng.randf_range(0.95, 1.0)
-			r.vehicle = KartFactory.build({"parts": _random_loadout(rng), "color": AI_COLORS[ai_i % AI_COLORS.size()],
+			r.vehicle = factory.call(&"build", {"parts": _random_loadout(rng, factory), "color": AI_COLORS[ai_i % AI_COLORS.size()],
 				"suit": AI_COLORS[(ai_i + 3) % AI_COLORS.size()]})
 			r.add_child(r.vehicle)
 			ai_i += 1
 		add_child(r)
+		if hc:
+			GravelDust.attach(r.vehicle, r)
+	camera.race_offset = Vector3(0, 3.4, 8.2) if hc else Vector3(0, 2.4, 5.2)
+	if hc:  # Bestzeit-Wertung: Preisgeld erst nach der letzten Etappenzeit (vor der HUD-Ergebnisliste)
+		track.race_finished.connect(func(res: Array[Dictionary]) -> void:
+			for e in res:
+				if e.racer == player_racer:
+					hud.prize = EconomyManager.award_place(e.place))
 	hud.visible = true
 	hud.bind(track, player_racer)
 	track.racer_finished.connect(func(r: RacerMovement, place: int, _t: float) -> void:
-		if r == player_racer:
+		if r == player_racer and not hc:
 			hud.prize = EconomyManager.award_place(place))
 	track.race_finished.connect(func(res: Array[Dictionary]) -> void: race_ended.emit(res))
 	camera.follow = player_racer
@@ -187,10 +264,14 @@ func end_race() -> void:
 	if not in_race:
 		return
 	in_race = false
-	kart.get_parent().remove_child(kart)
-	kart.transform = Transform3D.IDENTITY
-	kart.set_steer(0.0)
-	_kart_spot.add_child(kart)
+	var mine := active_vehicle()
+	mine.get_parent().remove_child(mine)
+	mine.transform = Transform3D.IDENTITY
+	mine.set_steer(0.0)
+	(_rally_spot if is_hillclimb() else _kart_spot).add_child(mine)
+	var dust := mine.get_node_or_null(^"GravelDust")
+	if dust:
+		dust.free()
 	for r in track.racers.duplicate():
 		r.queue_free()
 	track.queue_free()
@@ -200,24 +281,25 @@ func end_race() -> void:
 	hud.visible = false
 	lobby.open(false)
 	_refresh_guest_karts()
-	enter_garage()
+	enter_mountain_garage() if is_hillclimb() else enter_garage()
 
 
 ## Gekaufte Teile sofort einbauen; neue Teile kaufen, falls genug Geld.
 func _on_part_chosen(p: PartResource) -> void:
+	var v := active_vehicle()
 	if EconomyManager.buy(p):
-		kart.install(p)
+		v.install(p)
 		NetworkManager.set_local_config(local_config())
 	else:
 		ui.show_hint("Zu wenig Geld: %s kostet %d $" % [p.display_name, p.price])
 	ui.refresh_shop()
-	ui._on_stats(kart.stats)
+	ui._on_stats(v.stats)
 
 
-func _random_loadout(rng: RandomNumberGenerator) -> Array[StringName]:
+func _random_loadout(rng: RandomNumberGenerator, factory: GDScript = KartFactory) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for cat in KartFactory.SLOT_CATEGORIES:
-		var opts := KartFactory.parts_for(cat)
+		var opts: Array[PartResource] = factory.call(&"parts_for", cat)
 		ids.append(opts[rng.randi_range(0, opts.size() - 1)].id)
 	return ids
 
@@ -233,14 +315,48 @@ func _unhandled_input(e: InputEvent) -> void:
 	var hit := from + dir * (-from.y / dir.y)
 	if camera.mode == CameraDirector.Mode.WORLD and Vector2(hit.x - garage_position.x, hit.z - garage_position.z).length() < 6.0:
 		enter_garage()
+	elif camera.mode == CameraDirector.Mode.WORLD and Vector2(hit.x - workshop_position.x, hit.z - workshop_position.z).length() < 8.0:
+		enter_mountain_garage()
+
+
+## Region 2: Bergstrecke, Schotter-Tuner mit Rallye-Auto, Deko-Verkehr zwischen Club-Tal und Berg-Basis.
+func _build_mountain_region() -> void:
+	var m := mountain_scene.instantiate() as Node3D
+	m.name = "MountainRegion"
+	m.position = mountain_position
+	add_child(m)
+	for n in m.find_children("Spectators_*", "", true, false):
+		n.set_meta(&"y0", (n as Node3D).position.y)
+		spectators.append(n as Node3D)
+	_workshop = workshop_scene.instantiate() as Node3D
+	_workshop.position = workshop_position
+	add_child(_workshop)
+	_rally_spot = _workshop.find_child("Mount_CAR", true, false)
+	rally = RallyFactory.build({"parts": RallyFactory.DEFAULT_LOADOUT, "color": player_color, "suit": player_suit, "helmet": player_helmet})
+	_rally_spot.add_child(rally)
+	traffic = TrafficLoop.new()
+	traffic.name = "Traffic"
+	traffic.points = traffic_points
+	traffic.vehicle_scene = transporter_scene
+	traffic.count = 2
+	add_child(traffic)
+
+
+## Zuschauer hüpfen leicht (je Gruppe phasenversetzt), stärker während eines Bergrennens.
+func _process(delta: float) -> void:
+	_clock += delta
+	var amp := 0.12 if in_race and is_hillclimb() else 0.04
+	for i in spectators.size():
+		var sp := spectators[i]
+		sp.position.y = float(sp.get_meta(&"y0")) + absf(sin(_clock * 5.0 + i * 1.7)) * amp
 
 
 func _build_environment() -> void:
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(240, 240)
+	pm.size = Vector2(420, 420)
 	ground.mesh = pm
-	ground.position.y = -0.06
+	ground.position = Vector3(0, -0.06, -60)
 	var gm := StandardMaterial3D.new()
 	gm.albedo_color = Color(0.55, 0.74, 0.40)
 	gm.roughness = 1.0
@@ -263,6 +379,6 @@ func _build_environment() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.98, 0.84, 0.66)
-	e.fog_density = 0.004
+	e.fog_density = 0.0022
 	env.environment = e
 	add_child(env)

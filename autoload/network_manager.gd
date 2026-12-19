@@ -6,6 +6,8 @@ extends Node
 signal lobby_changed(players: Dictionary)
 ## Host hat das Rennen gestartet: Menschen sortiert nach peer_id, rng_seed für identische KI-Aufstellung.
 signal race_start(humans: Array[Dictionary], rng_seed: int)
+## Disziplin des laufenden/letzten Rennstarts (&"kart" | &"hillclimb"), vom Host per RPC gesetzt.
+var event: StringName = &"kart"
 signal status_changed(text: String)
 
 const DEFAULT_PORT := 7777
@@ -98,10 +100,10 @@ func humans() -> Array[Dictionary]:
 
 
 ## Nur Host: alle Peers starten mit gleicher Aufstellung + Seed.
-func start_race() -> bool:
+func start_race(ev: StringName = &"kart") -> bool:
 	if not is_host():
 		return false
-	_begin_race.rpc(players, randi())
+	_begin_race.rpc(players, randi(), ev)
 	return true
 
 
@@ -119,6 +121,17 @@ static func sanitize(cfg: Dictionary) -> Dictionary:
 				cats.append(p.category)
 				parts.append(p.id)
 	var out := {"name": str(cfg.get("name", "Fahrer")).strip_edges().left(NAME_MAX), "parts": parts}
+	# Klasse 2 (Rallye/Hillclimb): eigene Teileliste
+	var rally: Array[StringName] = []
+	var rcats: Array[int] = []
+	var rraw: Variant = cfg.get("rally", [])
+	if rraw is Array:
+		for id: Variant in rraw:
+			var rp := RallyFactory.find_part(StringName(id)) if (id is String or id is StringName) else null
+			if rp and not rcats.has(rp.category):
+				rcats.append(rp.category)
+				rally.append(rp.id)
+	out["rally"] = rally
 	for k in ["color", "suit", "helmet"]:
 		if cfg.get(k) is Color:
 			out[k] = cfg[k]
@@ -152,6 +165,7 @@ func _lobby_update(p: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _begin_race(p: Dictionary, rng_seed: int) -> void:
+func _begin_race(p: Dictionary, rng_seed: int, ev: StringName = &"kart") -> void:
 	players.assign(p)
+	event = ev
 	race_start.emit(humans(), rng_seed)

@@ -6,6 +6,8 @@ extends CanvasLayer
 signal part_chosen(part: PartResource)
 signal start_race_pressed
 signal view_pressed(garage: bool)
+## Welt-Leiste: Spezialisten-Werkstatt am Berg (Region 2).
+signal mountain_pressed
 
 const CAT_LABELS := {PartResource.Category.ENGINE: "Motor", PartResource.Category.TIRES: "Reifen",
 	PartResource.Category.AERO: "Spoiler"}
@@ -22,6 +24,9 @@ var _values: Dictionary[StringName, Label] = {}
 var _vehicle: ModularVehicle
 var money_label: Label
 var _hint: Label
+## Teilekatalog (KartFactory / RallyFactory: gleiche statische API) + Panel-Titel.
+var factory: GDScript = KartFactory
+var title: String = "Werkstatt"
 
 
 func _ready() -> void:
@@ -37,7 +42,7 @@ func _ready() -> void:
 func refresh_shop() -> void:
 	money_label.text = "%d $" % EconomyManager.money
 	for id in _part_buttons:
-		var p := KartFactory.find_part(id)
+		var p: PartResource = factory.call(&"find_part", id)
 		var b := _part_buttons[id]
 		b.text = p.display_name if EconomyManager.owns(p) else "%s\n%d $" % [p.display_name, p.price]
 		b.modulate = Color.WHITE if EconomyManager.can_afford(p) else Color(1, 1, 1, 0.5)
@@ -74,6 +79,22 @@ func set_vehicle(v: ModularVehicle) -> void:
 	_on_stats(v.stats)
 
 
+## Katalog wechseln (Heim-Garage <-> Schotter-Tuner): Panel neu aufbauen.
+func set_factory(f: GDScript, panel_title: String) -> void:
+	if f == factory and panel_title == title:
+		return
+	factory = f
+	title = panel_title
+	var was := panel.visible
+	panel.queue_free()
+	_part_buttons.clear()
+	_bars.clear()
+	_values.clear()
+	_build_panel()
+	panel.visible = was
+	refresh_shop()
+
+
 func show_garage(on: bool) -> void:
 	panel.visible = on
 	world_bar.visible = not on
@@ -88,8 +109,9 @@ func _build_world_bar() -> void:
 	world_bar = HBoxContainer.new()
 	world_bar.add_theme_constant_override("separation", 12)
 	world_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	world_bar.position += Vector2(-180, -90)
+	world_bar.position += Vector2(-280, -90)
 	world_bar.add_child(_button("Zur Werkstatt", func() -> void: view_pressed.emit(true)))
+	world_bar.add_child(_button("Berg: Schotter-Tuner", func() -> void: mountain_pressed.emit()))
 	world_bar.add_child(_button("Rennen starten", func() -> void: start_race_pressed.emit(), true))
 	add_child(world_bar)
 
@@ -111,13 +133,13 @@ func _build_panel() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	box.add_child(_label("Werkstatt", 30, Color("2b2b33")))
+	box.add_child(_label(title, 30, Color("2b2b33")))
 	for cat: PartResource.Category in KartFactory.SLOT_CATEGORIES:
 		box.add_child(_label(CAT_LABELS[cat], 18, Color("6b6258")))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		var group := ButtonGroup.new()
-		for p in KartFactory.parts_for(cat):
+		for p: PartResource in factory.call(&"parts_for", cat):
 			var b := _button(p.display_name, func() -> void: part_chosen.emit(p))
 			b.toggle_mode = true
 			b.button_group = group
@@ -172,7 +194,7 @@ func _on_stats(stats: Dictionary[StringName, float]) -> void:
 		_bars[s[0]].value = val
 		_values[s[0]].text = s[4] % val
 	if _vehicle:
-		var ids := KartFactory.loadout_of(_vehicle)
+		var ids: Array[StringName] = factory.call(&"loadout_of", _vehicle)
 		for id in _part_buttons:
 			_part_buttons[id].set_pressed_no_signal(ids.has(id))
 
