@@ -23,6 +23,8 @@ const STAT_KEYS: PackedStringArray = ["top_speed", "acceleration", "cornering_gr
 
 @export_group("Visuals")
 @export var mesh: Mesh
+## TIRES: Mesh der Hinterräder (mesh = Vorderräder); null = mesh für alle.
+@export var mesh_rear: Mesh
 @export var mesh_transform: Transform3D = Transform3D.IDENTITY
 @export var material_override: Material
 ## Nur Category.PAINT: färbt die Karosserie.

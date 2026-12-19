@@ -50,7 +50,7 @@ func _ready() -> void:
 	ui = GarageUI.new()
 	add_child(ui)
 	ui.set_vehicle(kart)
-	ui.part_chosen.connect(func(p: PartResource) -> void: kart.install(p))
+	ui.part_chosen.connect(_on_part_chosen)
 	ui.view_pressed.connect(func(garage: bool) -> void: enter_garage() if garage else enter_world())
 	ui.start_race_pressed.connect(start_race)
 	hud = RaceHUD.new()
@@ -113,6 +113,9 @@ func start_race() -> void:
 		add_child(r)
 	hud.visible = true
 	hud.bind(track, player_racer)
+	track.racer_finished.connect(func(r: RacerMovement, place: int, _t: float) -> void:
+		if r == player_racer:
+			hud.prize = EconomyManager.award_place(place))
 	track.race_finished.connect(func(res: Array[Dictionary]) -> void: race_ended.emit(res))
 	camera.follow = player_racer
 	camera.go_to(CameraDirector.Mode.RACE)
@@ -136,6 +139,16 @@ func end_race() -> void:
 	camera.follow = null
 	hud.visible = false
 	enter_garage()
+
+
+## Gekaufte Teile sofort einbauen; neue Teile kaufen, falls genug Geld.
+func _on_part_chosen(p: PartResource) -> void:
+	if EconomyManager.buy(p):
+		kart.install(p)
+	else:
+		ui.show_hint("Zu wenig Geld: %s kostet %d $" % [p.display_name, p.price])
+	ui.refresh_shop()
+	ui._on_stats(kart.stats)
 
 
 func _random_loadout() -> Array[StringName]:

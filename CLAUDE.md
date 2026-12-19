@@ -26,7 +26,8 @@ Stilisiertes 3D-Motorsport-Management/Rennspiel, Diorama-Look (iRacing Arcade / 
 ## Garage-Renn-Loop
 - `scenes/world/diorama_world.tscn` (`DioramaWorld`): Welt -> Werkstatt -> Rennen -> Ergebnis -> Werkstatt. Titelmenü-Button „Garage & Rennen (Prototyp)“.
 - `CameraDirector` (Modi WORLD/GARAGE/RACE, weiche Blends), `GarageUI` (Teile per Klick, Stat-Balken), `RaceHUD`.
-- `KartFactory`: Kart als ModularVehicle aus .glb + Teilekatalog Tier 1 (Varianten vorerst Skalierung + `PartResource.tints`). Test: `tests/garage_loop_test.gd`.
+- `KartFactory`: Kart als ModularVehicle aus .glb + Teilekatalog je Kategorie Serie (0 $) + Pro (Twin-Turbo 650 $, Slicks 450 $, Carbon-Flügel 550 $; Meshes aus `tools/blender/kart_parts_pro.py`, Reifen per `mesh`/`mesh_rear`-Tausch). Test: `tests/garage_loop_test.gd`.
+- Autoload `EconomyManager` (getrennt vom alten `Economy`): Startgeld 500 $, Preisgeld P1–6 (`PRIZES`), gekaufte Teile, Speicherstand `user://career.cfg`. In Tests `persist = false`.
 
 ## Multiplayer (vorbereitet, Godot High-Level MP / Steam P2P)
 - Host-authoritative P2P (`ENetMultiplayerPeer` / `SteamMultiplayerPeer`), kein dedizierter Server.

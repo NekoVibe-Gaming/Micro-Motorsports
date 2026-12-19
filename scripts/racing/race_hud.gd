@@ -10,6 +10,8 @@ var _board: Label
 var _center: Label
 var _results: PanelContainer
 var _results_text: Label
+## Vom Spiel gesetzt, sobald der Spieler im Ziel ist (Preisgeld P1–6).
+var prize: int = 0
 
 
 func _ready() -> void:
@@ -55,6 +57,7 @@ func _ready() -> void:
 func bind(t: TrackController, p: RacerMovement) -> void:
 	track = t
 	player = p
+	prize = 0
 	_results.visible = false
 	t.positions_changed.connect(func(_o: Array[RacerMovement]) -> void: _update_board())
 	t.race_started.connect(func() -> void: _flash("LOS!"))
@@ -91,6 +94,7 @@ func _show_results(results: Array[Dictionary]) -> void:
 		var bl: float = res.best_lap
 		t += "%s P%d  %s  %.2fs  (beste %s)\n" % ["▶" if res.racer == player else "  ", res.place,
 			res.racer.racer_name, res.time, "-" if bl == INF else "%.2fs" % bl]
+	t += "\nPreisgeld: +%d $  (Kasse %d $)" % [prize, EconomyManager.money] if prize > 0 else "\nKein Preisgeld (nur P1–6)"
 	_results_text.text = t
 	_results.visible = true
 
