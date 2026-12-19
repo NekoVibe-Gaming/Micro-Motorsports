@@ -575,6 +575,8 @@ func _title() -> void:
 	_lbl(v, "Vom Teilelieferanten zum Motorsport-Manager", 16, Color(0.75, 0.78, 0.85)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_btn(v, "Neues Spiel", func(): bg.queue_free(); GameClock.speed = 1.0; toast("Tipp: Verbinde 'Teile Müller' per Straße mit der Kundenwerkstatt in Hügelstadt.", "info"))
 	_btn(v, "Spiel laden", func(): if SaveSystem.load_into_pending(): bg.queue_free(); get_tree().reload_current_scene(), SaveSystem.has_save())
+	_btn(v, "Garage & Rennen (Prototyp)", func():
+		GameClock.speed = 1.0; get_tree().change_scene_to_file("res://scenes/world/diorama_world.tscn"))
 	_btn(v, "Beenden", func(): get_tree().quit())
 
 func close_title() -> void:
