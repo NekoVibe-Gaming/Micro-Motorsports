@@ -51,6 +51,6 @@ func _initialize() -> void:
 	print("RESULT vehicles=%d moved=%d min_dist=%.2f sirens=%d peds=%d ped_moved=%s rotors=%d spun=%s pan=%s" % [all.size(), moved, min_d,
 		sirens_on, w.pedestrians.multimesh.instance_count, ped_moved, w._rotors.size(), spun, cam_panned])
 	var ok: bool = all.size() >= 20 and moved >= all.size() - 2 and min_d > 2.5 and sirens_on > 0 and ped_moved and spun and cam_panned
-	ok = ok and w.find_child("Town", false, false) != null and w.find_child("Flora", false, false).get_child_count() == 3
+	ok = ok and w.find_child("Town", false, false) != null and w.find_child("Flora", false, false).get_child_count() >= 13
 	print("PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

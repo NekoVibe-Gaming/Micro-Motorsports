@@ -24,17 +24,17 @@ def glow(n, c, e):
 
 
 for n, c, r in (("Asphalt", (0.075, 0.08, 0.09), 0.9), ("Line", (0.95, 0.95, 0.92), 0.6), ("Curb", (0.74, 0.73, 0.70), 0.85),
-		("Sidewalk", (0.66, 0.62, 0.58), 0.95), ("Cobble", (0.62, 0.52, 0.44), 0.95), ("CobbleDark", (0.48, 0.40, 0.34), 0.95),
+		("Sidewalk", (0.66, 0.62, 0.58), 0.95), ("Cobble", (0.36, 0.31, 0.27), 0.95), ("CobbleDark", (0.22, 0.19, 0.17), 0.95),
 		("Plinth", (0.38, 0.36, 0.35), 0.9), ("Frame", (0.96, 0.95, 0.92), 0.5), ("Glass", (0.20, 0.33, 0.42), 0.08),
 		("Door", (0.42, 0.24, 0.14), 0.6), ("RoofRed", (0.70, 0.22, 0.13), 0.75), ("RoofSlate", (0.22, 0.25, 0.30), 0.7),
 		("RoofOrange", (0.86, 0.42, 0.18), 0.75), ("Brick", (0.66, 0.24, 0.17), 0.85), ("Steel", (0.30, 0.31, 0.34), 0.45),
 		("White", (0.95, 0.95, 0.93), 0.55), ("PoliceBlue", (0.08, 0.26, 0.62), 0.45), ("FireRed", (0.84, 0.10, 0.08), 0.4),
 		("Yellow", (0.98, 0.78, 0.10), 0.5), ("Wood", (0.50, 0.34, 0.20), 0.8), ("Water", (0.12, 0.48, 0.62), 0.1),
-		("Leaf", (0.24, 0.52, 0.16), 0.9), ("LeafDark", (0.15, 0.38, 0.13), 0.9), ("Bark", (0.36, 0.25, 0.17), 0.9),
+		("Leaf", (0.24, 0.52, 0.16), 0.9), ("LeafDark", (0.15, 0.38, 0.13), 0.9), ("LeafLight", (0.50, 0.70, 0.20), 0.9), ("Bark", (0.36, 0.25, 0.17), 0.9),
 		("Soil", (0.36, 0.25, 0.16), 1.0), ("Tire", (0.06, 0.06, 0.065), 0.85), ("Trim", (0.08, 0.08, 0.09), 0.7),
 		("Rim", (0.78, 0.78, 0.80), 0.3), ("Chrome", (0.85, 0.86, 0.88), 0.2), ("Skin", (0.93, 0.74, 0.60), 0.6),
 		("Shirt", (0.95, 0.95, 0.95), 0.8), ("Pants", (0.20, 0.24, 0.34), 0.8), ("Hair", (0.22, 0.14, 0.08), 0.8),
-		("Shoes", (0.10, 0.09, 0.09), 0.7), ("Grass", (0.30, 0.56, 0.15), 1.0), ("Hedge", (0.17, 0.42, 0.14), 0.9),
+		("Shoes", (0.10, 0.09, 0.09), 0.7), ("Grass", (0.21, 0.40, 0.09), 1.0), ("Hedge", (0.17, 0.42, 0.14), 0.9),
 		("Paint", (0.93, 0.33, 0.08), 0.4), ("Silver", (0.80, 0.82, 0.85), 0.35)):
 	mat(n, c, r)
 WALLS = [mat("Wall%d" % i, c, 0.85).name for i, c in enumerate(((0.96, 0.86, 0.66), (0.93, 0.62, 0.45), (0.70, 0.82, 0.86),
@@ -332,8 +332,10 @@ def market(acc, walks):
 	x0, z0, x1, z1 = W.MARKET
 	cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 	acc.box(B(cx, cz, RY + CH / 2), (x1 - x0, z1 - z0, RY + CH), "Cobble")
-	for k in range(int((x1 - x0) / 3)):  # Pflastermuster
-		acc.box(B(x0 + 1.5 + k * 3, cz, RY + CH + 0.005), (0.25, z1 - z0 - 1, 0.01), "CobbleDark")
+	for k in range(int((x1 - x0) / 1.5)):  # Pflastermuster (Fugen-Raster 1.5 m)
+		acc.box(B(x0 + 0.75 + k * 1.5, cz, RY + CH + 0.005), (0.08, z1 - z0 - 1, 0.01), "CobbleDark")
+	for k in range(int((z1 - z0) / 1.5)):
+		acc.box(B(cx, z0 + 0.75 + k * 1.5, RY + CH + 0.005), (x1 - x0 - 1, 0.08, 0.01), "CobbleDark")
 	# Brunnen
 	L = Local(acc, cx, cz, (0, 1), RY + CH)
 	L.hull([(4.0 * math.cos(t), 4.0 * math.sin(t), h) for t in (k * 0.785 + 0.39 for k in range(8)) for h in (0, 0.7)], "Curb")
@@ -354,6 +356,9 @@ def market(acc, walks):
 		m = AWN[i % len(AWN)]
 		S.hull([(u, v, h) for u in (-1.7, 1.7) for v, h in ((-1.4, 2.3), (1.6, 2.0), (-1.4, 2.42), (1.6, 2.12))], m)
 		S.hull([(u, v, h) for u in (-1.7, 1.7) for v, h in ((-1.4, 2.4), (0.1, 2.75))] + [(u, -1.4, 2.3) for u in (-1.7, 1.7)], "White")
+	# Marktschirme zwischen Ständen und Brunnen
+	for k, (px, pz) in enumerate(((cx - 9, cz - 12), (cx + 9, cz - 12), (cx - 9, cz + 12), (cx + 9, cz + 12), (cx - 11, cz), (cx + 11, cz + 5))):
+		parasol(acc, px, pz, AWN[k % len(AWN)])
 	# Bäume + Bänke
 	for tx, tz in ((x0 + 10, z0 + 3), (x1 - 3, z0 + 12), (x0 + 10, z1 - 3), (x1 - 3, z1 - 12)):
 		tree(acc, tx, tz, RY + CH)
@@ -367,8 +372,10 @@ def tree(acc, x, z, y0=0.0, s=1.0):
 	bx, by, _ = B(x, z)
 	acc.hull([(bx + 0.2 * s * math.cos(a), by + 0.2 * s * math.sin(a), y0 + h) for a in (k * 1.047 for k in range(6)) for h in (0, 2.5 * s)], "Bark")
 	acc.hull([(bx + 0.7 * math.cos(a), by + 0.7 * math.sin(a), y0 + h) for a in (k * 0.785 for k in range(8)) for h in (0, 0.05)], "Soil")
-	acc.blob((bx, by, y0 + 3.2 * s), 1.6 * s, "Leaf", (1, 1, 1.05), 9, 5)
-	acc.blob((bx + 0.6 * s, by - 0.4 * s, y0 + 3.9 * s), 1.0 * s, "LeafDark", (1, 1, 1), 8, 4)
+	acc.blob((bx, by, y0 + 3.2 * s), 1.6 * s, "LeafDark", (1, 1, 1.05), 9, 5)
+	acc.blob((bx + 0.6 * s, by - 0.4 * s, y0 + 3.7 * s), 1.0 * s, "Leaf", (1, 1, 1), 8, 4)
+	acc.blob((bx - 0.5 * s, by + 0.3 * s, y0 + 3.6 * s), 0.95 * s, "Leaf", (1, 1, 1), 8, 4)
+	acc.blob((bx + 0.1 * s, by + 0.1 * s, y0 + 4.4 * s), 0.75 * s, "LeafLight", (1, 1, 0.9), 8, 4)
 
 
 def bench(acc, x, z, f, y0):
@@ -439,6 +446,34 @@ def cafe_terrace(acc, x, z, f, n=3):
 		L.hull([(u + 1.2 * math.cos(t), 1.2 * math.sin(t), 2.1) for t in (i * 0.785 for i in range(8))] + [(u, 0, 2.55)], AWN[k % 4])
 
 
+def parasol(acc, x, z, m, y0=RY + CH):
+	"""Marktschirm mit Tisch + zwei Hockern (Marktplatz)."""
+	L = Local(acc, x, z, (0, 1), y0)
+	L.box(-0.03, 0.03, -0.03, 0.03, 0, 2.4, "White")
+	L.hull([(1.6 * math.cos(t), 1.6 * math.sin(t), 2.15) for t in (i * 0.785 for i in range(8))] + [(0, 0, 2.7)], m)
+	L.hull([(0.5 * math.cos(t), 0.5 * math.sin(t), h) for t in (i * 0.785 for i in range(8)) for h in (0.72, 0.77)], "Wood")
+	for s in (-1, 1):
+		L.hull([(s * 0.9 + 0.2 * math.cos(t), 0.2 * math.sin(t), h) for t in (i * 1.047 for i in range(6)) for h in (0.0, 0.45)], "Wood")
+
+
+PARKED = [mat("Parked%d" % i, c, 0.35).name for i, c in enumerate(((0.82, 0.14, 0.12), (0.14, 0.36, 0.76), (0.95, 0.95, 0.93),
+	(0.96, 0.74, 0.14), (0.20, 0.52, 0.36), (0.26, 0.27, 0.30), (0.62, 0.78, 0.86)))]
+
+
+def parked_car(acc, x, z, f, paint, y0=0.0):
+	"""Geparkter Kleinwagen (4.0 x 1.8 m): Karosserie, Kabine, Scheiben, Räder, Lichter."""
+	L = Local(acc, x, z, f, y0)
+	L.box(-0.88, 0.88, -1.95, 1.95, 0.3, 0.85, paint)
+	L.hull([(u, v, h) for u in (-0.8, 0.8) for v, h in ((-1.25, 0.85), (0.75, 0.85), (-1.0, 1.42), (0.35, 1.42))], paint)
+	L.hull([(u, v, h) for u in (-0.82, 0.82) for v, h in ((-1.15, 0.9), (0.68, 0.9), (-0.95, 1.36), (0.3, 1.36))], "Glass")
+	for u in (-0.84, 0.84):
+		for v in (-1.3, 1.25):
+			L.hull([(u + du, v + 0.34 * math.cos(t), 0.34 + 0.34 * math.sin(t)) for t in (i * 0.785 for i in range(8)) for du in (-0.12, 0.12)], "Tire")
+	for u in (-0.6, 0.6):
+		L.box(u - 0.18, u + 0.18, 1.94, 1.97, 0.6, 0.72, "HeadLight")
+		L.box(u - 0.18, u + 0.18, -1.97, -1.94, 0.6, 0.72, "TailLight")
+
+
 def harbor(acc):
 	z = (S1 + S2) / 2
 	acc.box(B(EX + 22, z, 0.12), (30.0, S1 - S2 + 2 * O, 0.24), "Sidewalk")
@@ -456,6 +491,10 @@ def harbor(acc):
 		Lb.box(-1.4, 1.4, -2.6, 2.0, 0.85, 0.95, "Wood")
 		Lb.box(-0.8, 0.8, -1.6, 0.2, 0.95, 2.0, "White")
 		Lb.box(-0.82, 0.82, -1.62, 0.22, 1.4, 1.85, "Glass")
+	for k in range(9):  # Parkplatz am Hafen
+		for row, f in ((EX + 14, (1, 0)), (EX + 30, (-1, 0))):
+			if random.random() < 0.75:
+				parked_car(acc, row, z - 13 + k * 3.0, f, random.choice(PARKED), 0.24)
 	for x in (EX + 9, EX + 21, EX + 33):
 		lamp(acc, x, z + 18, (0, 1), 0.24)
 		bench(acc, x + 5, z + 18, (1, 0), 0.24)
@@ -467,6 +506,9 @@ def build_town():
 	police(acc)
 	fire_station(acc)
 	gas_station(acc)
+	gx, gz = (W.GAS[0] + W.GAS[2]) / 2, (W.GAS[1] + W.GAS[3]) / 2
+	parked_car(acc, gx - 2.5, gz + 1.6, (1, 0), PARKED[1], 0.07)
+	parked_car(acc, gx + 3.0, gz - 1.6, (-1, 0), PARKED[3], 0.07)
 	market(acc, walks)
 	harbor(acc)
 	ax0, az0, ax1, az1 = BLOCK_A
