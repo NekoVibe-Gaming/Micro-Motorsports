@@ -45,6 +45,11 @@ Weitläufige, hochdetaillierte, extrem lebendige 3D-Motorsport-Welt im Stil von 
 - `KartFactory`: Kart als ModularVehicle aus .glb + Teilekatalog je Kategorie Serie (0 $) + Pro (Twin-Turbo 650 $, Slicks 450 $, Carbon-Flügel 550 $; Meshes aus `tools/blender/kart_parts_pro.py`, Reifen per `mesh`/`mesh_rear`-Tausch). Test: `tests/garage_loop_test.gd`.
 - Autoload `EconomyManager` (getrennt vom alten `Economy`): Startgeld 500 $, Preisgeld P1–6 (`PRIZES`), gekaufte Teile, Speicherstand `user://career.cfg`. In Tests `persist = false`.
 
+## Etappe 2: Überholen & Renngefühl
+- Kartbahn 12 m breit (`HALF_W` 6, ~364 m, 2 Haarnadeln, lange Start-Ziel-Gerade), Curbs 1,4 m (0,5 m in der Fahrbahn), Bremspunkt-Schilder 75/50/25, Reifenspuren auf der Ideallinie. JSON `ideal` = Querversatz je Punkt (minimale Krümmung) -> `TrackController.ideal_offset(s)`. `KART_RECT` reicht bis z = -80.
+- `RacerMovement`: `lateral_offset` (Alias `lane_offset`, ±`TrackController.max_lateral` 5 m), Feder-Dämpfer-Querbewegung (`lateral_velocity`), KI `_plan_line` (Lücke suchen, Windschatten anstellen, `_defend`), `_side_clamp` gegen Seitenkontakt, `slipstream_boost` (+9 % Top-Speed, `slipstream` 0..1 für HUD/Kamera), `curb_contact()`.
+- `CameraDirector.RaceView` CHASE/COCKPIT (Taste C): dynamisches FOV, Rütteln (Curbs/Bodenwellen), `ModularVehicle.steering_wheel` (Kart-Objekt `SteeringWheel` mit Handschuhen, dreht um lokales +Y). Screens: `tools/screenshot_overtake.gd`.
+
 ## Region 2: Gebirge / Hillclimb (Klasse 2)
 - Blender: `tools/blender/mm_lib.py` (gemeinsame Helfer + `build_driver`), `rally_car.py` -> `assets/models/cars/rally/`, `track_hillclimb.py` -> `assets/models/tracks/hillclimb/` (Terrain, Schotterband, Leitplanken, Felsen, Nadelbäume, `Spectators_N`, Start-/Zielbogen, Mittellinie `"closed": false` + `start_s`/`finish_s`), `hillclimb_props.py` -> `buildings/workshop_gravel.glb` (Empty `Mount_CAR`) + `vehicles/transporter.glb`.
 - `RallyFactory` (gleiche API wie KartFactory): Sauger/Turbo 900 $, Straßen-/Schotter-Reifen 600 $, Dachspoiler/Großer Heckflügel 750 $. `GarageUI.set_factory()` wechselt Katalog.

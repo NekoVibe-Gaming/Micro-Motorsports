@@ -3,11 +3,13 @@ extends Camera3D
 ## Sanfte Kamera-Fahrten zwischen Welt-Übersicht, Werkstatt und Renn-Kamera (Verfolger).
 ## Ziel wird jeden Frame neu berechnet -> Übergänge auch auf bewegte Ziele (Kart im Rennen) weich.
 ## WORLD: frei schwenkbar (WASD/Pfeile, rechte Maustaste ziehen) und zoombar (Mausrad) innerhalb world_bounds.
+## RACE: Verfolger oder Ego-/Cockpit-Kamera (Taste C) mit geschwindigkeitsabhängigem FOV, Curb-/Bodenwellen-Rütteln.
 ## Tiefenschärfe (CameraAttributesPractical): Diorama-Tilt-Shift in WORLD, weicher Hintergrund in GARAGE/RACE.
 
 signal arrived(mode: Mode)
 
 enum Mode { WORLD, GARAGE, RACE }
+enum RaceView { CHASE, COCKPIT }
 
 @export var world_target: Vector3 = Vector3(4, 0, 15)
 ## Augen-Versatz zum Ziel bei Zoom 1.
@@ -22,6 +24,16 @@ enum Mode { WORLD, GARAGE, RACE }
 @export var race_fov: float = 58.0
 @export var race_offset: Vector3 = Vector3(0, 2.4, 5.2)
 @export var blend_time: float = 1.6
+@export_group("Ego-Kamera")
+## Augenpunkt relativ zum Fahrer-Node (Helm), Blick leicht nach unten auf Lenkrad/Hände.
+@export var cockpit_offset: Vector3 = Vector3(0, 0.72, 0.04)
+@export var cockpit_pitch_deg: float = -14.0
+## Vertikales FOV im Stand .. bei Top-Speed (+ Windschatten-Zuschlag).
+@export var cockpit_fov: Vector2 = Vector2(64.0, 82.0)
+@export var chase_fov_gain: float = 9.0
+## Rütteln (m bzw. Grad) bei voller Curb-Intensität.
+@export var shake_pos: float = 0.018
+@export var shake_rot_deg: float = 0.9
 
 var mode: Mode = Mode.WORLD
 ## Werkstatt: Blickpunkt (Kart) und Augenposition.
@@ -38,15 +50,23 @@ var _zoom: float = 1.0
 var _zoom_goal: float = 1.0
 var _drag: bool = false
 var _attr: CameraAttributesPractical
+var race_view: RaceView = RaceView.CHASE
+var _noise := FastNoiseLite.new()
+var _shake_t: float = 0.0
+var _shake: float = 0.0
+var _speed_k: float = 0.0
 
 
 func _ready() -> void:
+	_noise.frequency = 0.35
 	_attr = CameraAttributesPractical.new()
 	_attr.dof_blur_amount = 0.06
 	attributes = _attr
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if mode == Mode.RACE and e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_C:
+		toggle_race_view()
 	if mode != Mode.WORLD:
 		return
 	if e is InputEventMouseButton:
@@ -63,6 +83,36 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 ## Schwenk in Bildschirm-Achsen (x rechts, y vorwärts in die Tiefe = -Z bei Blick von Süden).
+func toggle_race_view() -> void:
+	set_race_view(RaceView.COCKPIT if race_view == RaceView.CHASE else RaceView.CHASE)
+
+
+func set_race_view(v: RaceView) -> void:
+	race_view = v
+	near = 0.03 if v == RaceView.COCKPIT else 0.05
+	_hide_own_helmet(v == RaceView.COCKPIT and mode == Mode.RACE)
+	if follow:
+		_race_smooth = _race_xform()
+
+
+## Helm/Visier des verfolgten Fahrers auf HEAD_LAYER legen und im Cockpit ausblenden (Meshes sind doppelseitig).
+const HEAD_LAYER := 1 << 19
+
+
+func _hide_own_helmet(hide: bool) -> void:
+	cull_mask = (cull_mask & ~HEAD_LAYER) if hide else (cull_mask | HEAD_LAYER)
+	var r := _racer()
+	if r == null or r.vehicle == null or r.vehicle.driver_node == null:
+		return
+	for mi: MeshInstance3D in r.vehicle.driver_node.find_children("*", "MeshInstance3D", true, false):
+		if mi.name.contains("Helmet") or mi.name.contains("Visor"):
+			mi.layers = HEAD_LAYER if hide else 1
+
+
+func _racer() -> RacerMovement:
+	return follow as RacerMovement
+
+
 func _pan(d: Vector2) -> void:
 	var right := Vector3(world_offset.z, 0, -world_offset.x).normalized()
 	var fwd := Vector3(-world_offset.x, 0, -world_offset.z).normalized()
@@ -81,6 +131,8 @@ func go_to(m: Mode, instant: bool = false) -> void:
 	_from = global_transform
 	_from_fov = fov
 	_t = 1.0 if instant else 0.0
+	near = 0.03 if m == Mode.RACE and race_view == RaceView.COCKPIT else 0.05
+	_hide_own_helmet(m == Mode.RACE and race_view == RaceView.COCKPIT)
 	if m == Mode.RACE and follow:
 		_race_smooth = _race_xform()
 	if instant:
@@ -103,7 +155,11 @@ func _process(delta: float) -> void:
 			_pan(k.limit_length(1.0) * pan_speed * _zoom * delta)
 		_zoom = lerpf(_zoom, _zoom_goal, 1.0 - exp(-8.0 * delta))
 	if mode == Mode.RACE and follow:
-		_race_smooth = _race_smooth.interpolate_with(_race_xform(), 1.0 - exp(-5.0 * delta))
+		_update_feel(delta)
+		if race_view == RaceView.COCKPIT:
+			_race_smooth = _race_xform()  # starr im Cockpit, Rütteln kommt aus _update_feel
+		else:
+			_race_smooth = _race_smooth.interpolate_with(_race_xform(), 1.0 - exp(-5.0 * delta))
 	if _t < 1.0:
 		_t = minf(1.0, _t + delta / blend_time)
 		_apply(_t)
@@ -131,7 +187,7 @@ func _update_dof() -> void:
 		Mode.GARAGE:
 			dist = garage_eye.distance_to(garage_target)
 		Mode.RACE:
-			dist = race_offset.length() + 6.0
+			dist = race_offset.length() + 6.0 if race_view == RaceView.CHASE else 30.0
 	_attr.dof_blur_far_enabled = dof_enabled
 	_attr.dof_blur_near_enabled = dof_enabled and mode == Mode.WORLD
 	_attr.dof_blur_far_distance = dist * (1.35 if mode == Mode.WORLD else 2.2) + (40.0 if mode == Mode.RACE else 0.0)
@@ -152,10 +208,45 @@ func _target_xform() -> Transform3D:
 
 
 func _target_fov() -> float:
+	if mode == Mode.RACE:
+		var r := _racer()
+		var slip := r.slipstream if r else 0.0
+		if race_view == RaceView.COCKPIT:
+			return lerpf(cockpit_fov.x, cockpit_fov.y, pow(_speed_k, 1.4)) + slip * 4.0
+		return race_fov + chase_fov_gain * _speed_k + slip * 3.0
 	return [world_fov, garage_fov, race_fov][mode]
 
 
+## Geschwindigkeitsanteil (geglättet) + Rüttel-Intensität aus Curbs, Bodenwellen und Tempo.
+func _update_feel(delta: float) -> void:
+	var r := _racer()
+	if r == null:
+		return
+	var k := clampf(r.current_speed / maxf(r.max_speed(), 1.0), 0.0, 1.2)
+	_speed_k = lerpf(_speed_k, k, 1.0 - exp(-3.0 * delta))
+	var bumps := maxf(_noise.get_noise_1d(r.track_progress * 0.8) - 0.25, 0.0) * 1.6  # Bodenwellen entlang der Strecke
+	var goal := r.curb_contact() + (bumps + 0.12) * _speed_k
+	_shake = lerpf(_shake, goal, 1.0 - exp(-14.0 * delta))
+	_shake_t += delta * (18.0 + 26.0 * _speed_k)
+
+
+func _shake_xform() -> Transform3D:
+	var a := _shake * (1.0 if race_view == RaceView.COCKPIT else 0.6)
+	if a < 0.001:
+		return Transform3D.IDENTITY
+	var n := func(o: float) -> float: return _noise.get_noise_2d(_shake_t, o)
+	var rot := Basis.from_euler(Vector3(n.call(100.0), n.call(200.0), n.call(300.0)) * deg_to_rad(shake_rot_deg) * a)
+	return Transform3D(rot, Vector3(n.call(400.0), n.call(500.0), 0.0) * shake_pos * a)
+
+
 func _race_xform() -> Transform3D:
+	var r := _racer()
+	if race_view == RaceView.COCKPIT:
+		var head: Node3D = r.vehicle.driver_node if r and r.vehicle and r.vehicle.driver_node else follow
+		var b := follow.global_basis.orthonormalized()
+		var roll := Basis(Vector3.BACK, -r.steer_angle * deg_to_rad(2.5)) if r else Basis.IDENTITY
+		var eye := Transform3D(b * roll * Basis(Vector3.RIGHT, deg_to_rad(cockpit_pitch_deg)), head.global_transform * cockpit_offset)
+		return eye * _shake_xform()
 	var g := follow.global_transform
 	var eye := g * race_offset
-	return Transform3D.IDENTITY.translated(eye).looking_at(g * Vector3(0, 0.6, -6.0))
+	return Transform3D.IDENTITY.translated(eye).looking_at(g * Vector3(0, 0.6, -6.0)) * _shake_xform()

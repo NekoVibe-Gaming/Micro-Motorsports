@@ -200,10 +200,6 @@ def build_chassis():
 		cyl("sprocket", 0.07, 0.015, (0.36, RY, RR), "X", "Engine", 18),
 		cyl("brakeDisc", 0.075, 0.012, (-0.30, RY, RR), "X", "Accent", 18),
 		tube("column", (0, 0.50, 0.10), (0, 0.24, 0.36), 0.016),
-		torus("steerWheel", 0.13, 0.017, (0, 0.21, 0.38), math.radians(-55), "Seat"),
-		box("steerHub", (0.10, 0.03, 0.06), (0, 0.22, 0.375), "Accent", 0.008),
-		tube("spokeL", (-0.05, 0.22, 0.375), (-0.13, 0.21, 0.38), 0.012, "Seat"),
-		tube("spokeR", (0.05, 0.22, 0.375), (0.13, 0.21, 0.38), 0.012, "Seat"),
 		# Sitzschale
 		hull("seatBase", [(-0.18, -0.30, 0.07), (0.18, -0.30, 0.07), (-0.17, 0.02, 0.07), (0.17, 0.02, 0.07),
 			(-0.20, -0.32, 0.16), (0.20, -0.32, 0.16), (-0.19, 0.04, 0.17), (0.19, 0.04, 0.17)], "Seat", 0.03, 3),
@@ -219,6 +215,19 @@ def build_chassis():
 	root = empty("KartChassis", (0, 0, 0))
 	b = join("Body", body); b.parent = root
 	f = join("Frame", frame); f.parent = root
+	# Lenkrad + Handschuhe als eigenes Objekt (Godot dreht es um die lokale Säulenachse = Godot +Y)
+	from mathutils import Matrix
+	c, tilt = Vector((0, 0.21, 0.38)), math.radians(-55)
+	d = Vector(MOUNTS["Mount_DRIVER"])
+	sw = join("SteeringWheel", [
+		torus("steerWheel", 0.13, 0.017, c, tilt, "Seat"),
+		box("steerHub", (0.10, 0.03, 0.06), (0, 0.22, 0.375), "Accent", 0.008),
+		tube("spokeL", (-0.05, 0.22, 0.375), (-0.13, 0.21, 0.38), 0.012, "Seat"),
+		tube("spokeR", (0.05, 0.22, 0.375), (0.13, 0.21, 0.38), 0.012, "Seat")] +
+		[blob(f"glove{s}", d + Vector((s * 0.13, 0.33, 0.27)), 0.05, "Gloves", (1, 1.1, 0.9), 10, 6) for s in (-1, 1)],
+		origin=c, smooth_angle=60)
+	sw.data.transform(Matrix.Rotation(-tilt, 4, "X"))
+	sw.location, sw.rotation_euler, sw.parent = c, (tilt, 0, 0), root
 	for n, p in MOUNTS.items():
 		empty(n, p, root)
 	return root
@@ -282,11 +291,10 @@ def build_driver():
 		suit += [capsule(f"uarm{s}", sh, el, 0.055, 0.045, "Suit"), capsule(f"farm{s}", el, ha, 0.045, 0.04, "Suit"),
 			capsule(f"thigh{s}", hip, kn, 0.07, 0.06, "Suit"), capsule(f"shin{s}", kn, ft, 0.058, 0.05, "Suit")]
 		accent.append(capsule(f"stripe{s}", P(s * 0.155, -0.12, 0.30), P(s * 0.14, -0.02, 0.06), 0.018, 0.018, "SuitAccent", 6))
-		gloves.append(blob(f"glove{s}", ha, 0.05, "Gloves", (1, 1.1, 0.9), 10, 6))
 		shoes.append(capsule(f"shoe{s}", P(s * 0.09, 0.60, 0.07), P(s * 0.09, 0.70, 0.09), 0.045, 0.04, "Gloves"))
 	accent.append(capsule("collar", P(-0.05, -0.14, 0.52), P(0.05, -0.14, 0.52), 0.05, 0.05, "SuitAccent", 8))
 	root = empty("Driver", P(0, 0, 0))
-	sm = join("DriverSuit", suit + accent + gloves + shoes, origin=o, smooth_angle=60)
+	sm = join("DriverSuit", suit + accent + shoes, origin=o, smooth_angle=60)  # Handschuhe am SteeringWheel
 	hc = Vector(P(0, -0.11, 0.66))
 	helmet = join("DriverHelmet", [
 		blob("shell", hc, 0.15, "Helmet", (0.95, 1.05, 1), 16, 10),

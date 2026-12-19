@@ -49,7 +49,7 @@ GAS = (-22.0, -276.0, 14.0, -252.0)            # Tankstelle
 POLICE = (28.0, -300.0, 52.0, -286.0)
 FIRE = (60.0, -304.0, 90.0, -286.0)
 TOWN_RECT = (-75.0, -400.0, 150.0, -240.0)     # Bauland (Terrain eben, keine Bäume)
-KART_RECT = (-100.0, -30.0, 100.0, 100.0)      # Club-Tal (eben)
+KART_RECT = (-100.0, -80.0, 100.0, 100.0)      # Club-Tal (eben, Kartbahn 12 m breit bis z = -72)
 MOUNTAIN_RECT = (MOUNTAIN[0] - 100.0, MOUNTAIN[1] - 150.0, MOUNTAIN[0] + 100.0, MOUNTAIN[1] + 40.0)
 
 

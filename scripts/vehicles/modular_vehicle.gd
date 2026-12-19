@@ -23,6 +23,9 @@ signal stats_changed(stats: Dictionary[StringName, float])
 @export_range(0.0, 30.0, 0.5) var max_lean_deg: float = 10.0
 @export_range(0.0, 20.0, 0.5) var max_head_yaw_deg: float = 6.0
 @export_range(0.5, 20.0, 0.5) var lean_speed: float = 6.0
+## Lenkrad (dreht um seine lokale Säulenachse +Y), trägt die Handschuhe -> sichtbare Lenkbewegung.
+@export var steering_wheel: Node3D
+@export_range(0.0, 180.0, 1.0) var max_wheel_deg: float = 75.0
 
 var installed: Dictionary[PartResource.Category, PartResource] = {}
 var stats: Dictionary[StringName, float] = {}
@@ -30,6 +33,8 @@ var stats: Dictionary[StringName, float] = {}
 var _steer: float = 0.0
 var _lean: float = 0.0
 var _driver_rest: Basis = Basis.IDENTITY
+var _wheel_rest: Basis = Basis.IDENTITY
+var _wheel_angle: float = 0.0
 var _mesh_nodes: Dictionary[PartResource.Category, MeshInstance3D] = {}
 var _paint_mat: StandardMaterial3D
 var _tire_rest: Dictionary[Node3D, Basis] = {}
@@ -39,6 +44,8 @@ var _wheel_mesh_rest: Dictionary[MeshInstance3D, Mesh] = {}
 func _ready() -> void:
 	if driver_node:
 		_driver_rest = driver_node.basis
+	if steering_wheel:
+		_wheel_rest = steering_wheel.basis
 	for m in tire_mounts:
 		_tire_rest[m] = m.basis
 	for part in starting_parts:
@@ -47,6 +54,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if steering_wheel:
+		_wheel_angle = lerpf(_wheel_angle, _steer, 1.0 - exp(-12.0 * delta))
+		steering_wheel.basis = _wheel_rest * Basis(Vector3.UP, deg_to_rad(max_wheel_deg) * _wheel_angle)
 	if not driver_node:
 		return
 	_lean = lerpf(_lean, _steer, 1.0 - exp(-lean_speed * delta))

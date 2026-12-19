@@ -17,6 +17,8 @@ signal race_finished(results: Array[Dictionary])
 ## Halbe Fahrbahnbreite; nutzbar für h_offset ist half_width - lane_margin.
 @export var half_width: float = 3.0
 @export var lane_margin: float = 0.7
+## Max. seitliche Position (lateral_offset) der Fahrzeuge in m (-max_lateral .. +max_lateral).
+@export var max_lateral: float = 5.0
 ## Haftungs-Faktor der Oberfläche (Asphalt 1.0, Schotter < 1).
 @export var surface_grip: float = 1.0
 @export_group("Point-to-Point (Hillclimb/Rallye)")
@@ -30,7 +32,7 @@ signal race_finished(results: Array[Dictionary])
 @export_group("Startaufstellung")
 @export var grid_first_back: float = 4.0
 @export var grid_spacing: float = 3.2
-@export var grid_lateral: float = 1.4
+@export var grid_lateral: float = 2.2
 @export var countdown: float = 3.0
 
 var racers: Array[RacerMovement] = []
@@ -38,6 +40,7 @@ var order: Array[RacerMovement] = []
 var results: Array[Dictionary] = []
 var race_time: float = 0.0
 var running: bool = false
+var ideal: PackedFloat32Array = []
 var length: float = 0.0
 
 var _countdown_left: float = -1.0
@@ -66,6 +69,7 @@ func load_centerline(file: String) -> Curve3D:
 		return c
 	var data: Dictionary = JSON.parse_string(f.get_as_text())
 	half_width = float(data.get("half_width", half_width))
+	ideal = PackedFloat32Array(data.get("ideal", []))
 	var pts: Array = data.points
 	var n := pts.size()
 	var v: Array[Vector3] = []
@@ -88,7 +92,24 @@ func load_centerline(file: String) -> Curve3D:
 
 
 func lane_limit() -> float:
-	return half_width - lane_margin
+	return minf(half_width - lane_margin, max_lateral)
+
+
+## Querversatz der Ideallinie (aus Blender, minimale Krümmung) bei s; NAN ohne Daten.
+func ideal_offset(s: float) -> float:
+	var n := ideal.size()
+	if n == 0 or length <= 0.0:
+		return NAN
+	var f := wrap_progress(s) / length * n
+	var i := int(f)
+	return lerpf(ideal[i % n], ideal[(i + 1) % n], f - i)
+
+
+## Signierter Abstand entlang der Strecke von r nach o (> 0 = o vorn), wrap-sicher.
+func rel_distance(r: RacerMovement, o: RacerMovement) -> float:
+	if point_to_point:
+		return o.track_progress - r.track_progress
+	return wrap_progress(o.track_progress - r.track_progress + length * 0.5) - length * 0.5
 
 
 func wrap_progress(s: float) -> float:
@@ -249,6 +270,18 @@ func find_ahead(r: RacerMovement, max_dist: float, lane_tolerance: float = INF) 
 			continue
 		var gap := wrap_progress(o.track_progress - r.track_progress)
 		if gap > 0.0 and gap < best_gap and absf(o.lane_offset - r.lane_offset) < lane_tolerance:
+			best_gap = gap
+			best = {"racer": o, "gap": gap}
+	return best
+
+
+## Nächster Gegner hinter r innerhalb max_dist. Liefert {racer, gap} oder {}.
+func find_behind(r: RacerMovement, max_dist: float) -> Dictionary:
+	var best := {}
+	var best_gap := max_dist
+	for o in racers:
+		var gap := -rel_distance(r, o)
+		if o != r and gap > 0.0 and gap < best_gap:
 			best_gap = gap
 			best = {"racer": o, "gap": gap}
 	return best

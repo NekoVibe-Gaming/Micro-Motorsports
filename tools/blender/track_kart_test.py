@@ -1,4 +1,4 @@
-# Test-Kartstrecke (~80x50 m) – headless: python3 tools/blender/track_kart_test.py -- <out_dir> [render_dir]
+# Kartstrecke (~110x75 m, 12 m breit) – headless: python3 tools/blender/track_kart_test.py -- <out_dir> [render_dir]
 # (oder blender -b -P ... -- <out_dir>). Exportiert kart_track_test.glb + kart_track_test_centerline.json (Godot-Koordinaten).
 # Achsen: Blender Z up, glTF Y-up -> Godot (x, z, -y). 1 BU = 1 m. Fahrtrichtung gegen den Uhrzeigersinn (von oben).
 import bpy, bmesh, sys, math, json, os
@@ -11,13 +11,17 @@ RENDER = argv[1] if len(argv) > 1 else ""
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
-HALF_W = 3.0      # halbe Fahrbahnbreite (6 m)
-CURB_W = 0.9
-RAIL_OFF = 5.6    # Leitplanke ab Mittellinie
+HALF_W = 6.0      # halbe Fahrbahnbreite (12 m, 3-4 Karts nebeneinander)
+CURB_W = 1.4      # Curb ragt CURB_IN m in die Fahrbahn (Apex-Curbs auf der Ideallinie)
+CURB_IN = 0.5
+RAIL_OFF = 9.6    # Leitplanke ab Mittellinie
+IDEAL_LIM = 5.0   # max. Querversatz der Ideallinie (= RacerMovement lateral ±5 m)
 STEP = 0.5        # Abtastung Mittellinie (m)
 # Kontrollpunkte (Blender XY), Catmull-Rom geschlossen. Start/Ziel auf der unteren Geraden, Fahrt nach +X.
-CTRL = [(12, -17), (21, -17), (29, -14), (32, -6), (29, 2), (22, 6),
-	(14, 13), (4, 14), (-3, 8), (-11, 7), (-19, 14), (-28, 13), (-32, 4), (-31, -9), (-27, -15), (-18, -17), (0, -17)]
+# Lange Start-Ziel-Gerade (Windschatten), 2 Haarnadeln (Kreismittel), S-Passage im Infield.
+CTRL = [(12, -13), (45, -13), (64, -12), (78, -5), (83, 10), (83, 28), (82, 42), (77.6, 52.6), (67, 57), (56.4, 52.6),
+	(52, 42), (48, 31), (38, 25), (26, 26), (16, 33), (13, 46), (8.6, 56.6), (-2, 61), (-12.6, 56.6), (-17, 46), (-24, 30),
+	(-28, 10), (-25, -5), (-12, -13)]
 
 PAL = {
 	"Asphalt": ((0.085, 0.09, 0.10), 0.85), "Line": ((0.95, 0.95, 0.92), 0.6),
@@ -26,6 +30,7 @@ PAL = {
 	"Rail": ((0.72, 0.74, 0.78), 0.3), "Post": ((0.30, 0.31, 0.34), 0.5),
 	"Tire": ((0.06, 0.06, 0.07), 0.9), "ArchBlue": ((0.12, 0.34, 0.78), 0.5),
 	"Checker": ((0.05, 0.05, 0.05), 0.6),
+	"Rubber": ((0.035, 0.035, 0.04), 0.7), "RubberLight": ((0.06, 0.062, 0.07), 0.8),
 }
 MAT = {}
 for n, (c, r) in PAL.items():
@@ -117,7 +122,7 @@ def build_ground():
 	bm = bmesh.new()
 	bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1)
 	for v in bm.verts:
-		v.co = Vector((v.co.x * 46, v.co.y * 28, -0.02))
+		v.co = Vector((27.5 + v.co.x * 72, 23.5 + v.co.y * 54, -0.02))
 	o = new_obj("Ground", bm, ["Grass"])
 	bm = bmesh.new()  # Kies-Auslauf außen an engen Kurven
 	for i in range(N):
@@ -160,7 +165,7 @@ def build_road():
 	bm = bmesh.new()
 	for g in range(8):
 		back = 4.0 + g * 3.2
-		lat = -1.4 if g % 2 == 0 else 1.4
+		lat = -2.2 if g % 2 == 0 else 2.2
 		c = PTS[0] - TAN[0] * back + RIGHT[0] * lat
 		for (a, b) in (((-0.8, 0.1), (0.8, 0.22)), ((-0.8, 0.1), (-0.68, 1.6)), ((0.68, 0.1), (0.8, 1.6))):
 			vs = [bm.verts.new(Vector((p.x, p.y, 0.008))) for p in (
@@ -174,7 +179,7 @@ def build_road():
 				f.flip()
 	# Curbs: Kurven (|k| > Schwelle), rot/weiß je 1.5 m, leicht erhöht, nach außen abfallend
 	bm = bmesh.new()
-	run = int(1.5 / STEP)
+	run = int(2.0 / STEP)
 	stripe = lambda i: (i // run) % 2
 	in_curve = [abs(CURV[i]) > 0.045 for i in range(N)]
 	for side in (-1, 1):
@@ -188,9 +193,9 @@ def build_road():
 				j += 1
 			a, b = max(i - 4, 0), min(j + 4, N - 1)
 			if side < 0:
-				ribbon(bm, -HALF_W, -HALF_W - CURB_W, 0.05, a, b, stripe, False, 0.01)
+				ribbon(bm, -HALF_W + CURB_IN, -HALF_W - CURB_W + CURB_IN, 0.07, a, b, stripe, False, 0.012)
 			else:
-				ribbon(bm, HALF_W, HALF_W + CURB_W, 0.05, a, b, stripe, False, 0.01)
+				ribbon(bm, HALF_W - CURB_IN, HALF_W + CURB_W - CURB_IN, 0.07, a, b, stripe, False, 0.012)
 			i = j
 	curbs = new_obj("Curbs", bm, ["CurbRed", "CurbWhite"])
 	for f in curbs.data.polygons:
@@ -306,7 +311,88 @@ def build_arch():
 	return [arch, flag]
 
 
-objs = build_ground() + build_road() + build_rails() + build_arch()
+# ---------- Ideallinie (minimale Krümmung), Reifenspuren, Bremspunkt-Schilder ----------
+def racing_line():
+	px, py = [p.x for p in PTS], [p.y for p in PTS]
+	rx, ry = [r.x for r in RIGHT], [r.y for r in RIGHT]
+	h = [0.0] * N
+	for stride in (24, 12, 6, 3, 1):
+		for _ in range(250):
+			for i in range(N):
+				# biharmonisch: 2. Ableitung glätten -> minimale Krümmung (außen-innen-außen)
+				q = [(i + k * stride) % N for k in (-2, -1, 1, 2)]
+				X = [px[j] + rx[j] * h[j] for j in q]
+				Y = [py[j] + ry[j] * h[j] for j in q]
+				tx = (4 * (X[1] + X[2]) - X[0] - X[3]) / 6 - px[i]
+				ty = (4 * (Y[1] + Y[2]) - Y[0] - Y[3]) / 6 - py[i]
+				h[i] = max(-IDEAL_LIM, min(IDEAL_LIM, tx * rx[i] + ty * ry[i]))
+	return h
+
+
+IDEAL = racing_line()
+
+
+def build_tire_marks():
+	"""Gummi-Abrieb auf der Ideallinie: 2 Radspuren, in Brems-/Kurvenzonen dunkler und breiter."""
+	bm = bmesh.new()
+	zone = [max(abs(CURV[(i + k) % N]) for k in range(-6, 40, 3)) for i in range(N)]
+	for wheel in (-0.55, 0.55):
+		rows = []
+		for i in range(N):
+			w = 0.14 + min(zone[i] * 2.5, 0.16)
+			c = IDEAL[i] + wheel
+			rows.append((bm.verts.new(off(i, c - w, 0.004)), bm.verts.new(off(i, c + w, 0.004))))
+		for i in range(N):
+			a, b = rows[i], rows[(i + 1) % N]
+			f = bm.faces.new((a[0], b[0], b[1], a[1]))
+			f.material_index = 0 if zone[i] > 0.035 else 1
+	o = new_obj("TireMarks", bm, ["Rubber", "RubberLight"])
+	for f in o.data.polygons:
+		if f.normal.z < 0:
+			f.flip()
+	return o
+
+
+def build_brake_boards():
+	"""Bremspunkt-Schilder (75/50/25 m) außen vor jeder Kurve, zum anfahrenden Fahrer gedreht."""
+	from mathutils import Matrix
+	bm, txt = bmesh.new(), bmesh.new()
+	dg = bpy.context.evaluated_depsgraph_get()
+	entries, i = [], 0
+	strong = [abs(CURV[k]) > 0.05 for k in range(N)]
+	for k in range(N):
+		if strong[k] and not strong[k - 1] and not any(strong[(k - j) % N] for j in range(2, 50)):
+			entries.append(k)
+	for e in entries:
+		s = 1 if CURV[e] > 0 else -1  # Linkskurve -> Schild rechts (außen)
+		for dist in (75, 50, 25):
+			k = (e - int(dist / STEP)) % N
+			if any(abs(CURV[(k + j) % N]) > 0.04 for j in range(0, int(dist / STEP) - 6, 2)):
+				continue
+			t, r = TAN[k], RIGHT[k]
+			base = off(k, s * (HALF_W + 2.0))
+			M = Matrix(((r.x, 0, -t.x, base.x), (r.y, 0, -t.y, base.y), (0, 1, 0, 0), (0, 0, 0, 1)))
+			bmesh.ops.create_cube(bm, size=1, matrix=M @ Matrix.Translation((0, 0.55, 0.06)) @ Matrix.Diagonal((0.08, 1.1, 0.08, 1)))
+			bmesh.ops.create_cube(bm, size=1, matrix=M @ Matrix.Translation((0, 1.35, 0)) @ Matrix.Diagonal((1.0, 0.7, 0.06, 1)))
+			bmesh.ops.create_cube(bm, size=1, matrix=M @ Matrix.Translation((0, 1.35, 0.035)) @ Matrix.Diagonal((0.86, 0.56, 0.01, 1)))
+			cu = bpy.data.curves.new("BB", "FONT")
+			cu.body, cu.align_x, cu.align_y, cu.size, cu.extrude = str(dist), "CENTER", "CENTER", 0.42, 0.006
+			ob = bpy.data.objects.new("BB", cu)
+			SC.collection.objects.link(ob)
+			dg.update()
+			me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+			me.transform(M @ Matrix.Translation((0, 1.33, 0.042)))
+			txt.from_mesh(me)
+			bpy.data.objects.remove(ob)
+	boards = new_obj("BrakeBoards", bm, ["CurbWhite", "CurbRed"])
+	# Material: Pfosten/Rahmen rot (1), Tafel weiß (0) -> je Würfel 6 Flächen in Reihenfolge Pfosten, Rahmen, Tafel
+	for f in boards.data.polygons:
+		f.material_index = 0 if (f.index // 6) % 3 == 2 else 1
+	text = new_obj("BrakeBoardText", txt, ["Checker"])
+	return [boards, text]
+
+
+objs = build_ground() + build_road() + build_rails() + build_arch() + [build_tire_marks()] + build_brake_boards()
 root = bpy.data.objects.new("KartTrackTest", None)
 SC.collection.objects.link(root)
 for o in objs:
@@ -321,7 +407,8 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "kart_track_test.glb"), exp
 
 # Mittellinie für Godot-Path3D (Godot-Koordinaten, jede 2. Probe = 1 m)
 cl = {"length": round(LENGTH, 3), "half_width": HALF_W, "closed": True,
-	"points": [[round(p.x, 3), 0.0, round(-p.y, 3)] for p in PTS[::2]]}
+	"points": [[round(p.x, 3), 0.0, round(-p.y, 3)] for p in PTS[::2]],
+	"ideal": [round(h, 2) for h in IDEAL[::2]]}
 with open(os.path.join(OUT, "kart_track_test_centerline.json"), "w") as f:
 	json.dump(cl, f, separators=(",", ":"))
 mn = min(abs(1 / k) for k in CURV if abs(k) > 1e-4)
