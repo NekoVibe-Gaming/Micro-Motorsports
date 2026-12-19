@@ -9,7 +9,10 @@ func _initialize() -> void:
 	w.enter_garage()
 	await create_timer(2.0).timeout
 	await _shot(out + "/garage_werkstatt.png")
-	for id in [&"engine_racing", &"tires_slick", &"aero_big"]:
+	var eco: Node = root.get_node("EconomyManager")
+	eco.persist = false
+	eco.money = 1650
+	for id in [&"engine_twinturbo", &"tires_slick", &"aero_carbon"]:
 		w.ui.part_chosen.emit(KartFactory.find_part(id))
 	await create_timer(0.3).timeout
 	await _shot(out + "/garage_getunt.png")

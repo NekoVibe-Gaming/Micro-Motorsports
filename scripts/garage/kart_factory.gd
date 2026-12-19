@@ -1,9 +1,10 @@
 class_name KartFactory
 extends RefCounted
-## Starter-Kart als ModularVehicle aus dem Blender-.glb + Teile-Katalog Tier 1 (Motor, Reifen, Spoiler).
-## Varianten nutzen die Starter-Meshes mit Skalierung + Material-Tints, bis eigene Blender-Varianten existieren.
+## Starter-Kart als ModularVehicle aus dem Blender-.glb + Teile-Katalog: je Kategorie Standard (gratis) + Pro (kaufbar, eigenes Blender-Mesh).
 
 const KART_GLB := "res://assets/models/karts/starter/kart_starter_assembled.glb"
+## Pro-Stufe (tools/blender/kart_parts_pro.py)
+const PRO_DIR := "res://assets/models/karts/starter/"
 const SLOT_CATEGORIES: Array[PartResource.Category] = [
 	PartResource.Category.ENGINE, PartResource.Category.TIRES, PartResource.Category.AERO]
 const DEFAULT_LOADOUT: Array[StringName] = [&"engine_starter", &"tires_standard", &"aero_starter"]
@@ -18,27 +19,34 @@ static func catalog() -> Array[PartResource]:
 	var engine_mesh := (kart.find_child("KartEngine_Starter", true, false) as MeshInstance3D).mesh
 	var spoiler_mesh := (kart.find_child("KartSpoiler_Starter", true, false) as MeshInstance3D).mesh
 	kart.free()
+	var pro := func(f: String) -> Mesh: return _first_mesh(PRO_DIR + f)
 	var E := PartResource.Category.ENGINE
 	var T := PartResource.Category.TIRES
 	var A := PartResource.Category.AERO
+	var slick := _part(&"tires_slick", "Slicks breit", T, 450, {&"cornering_grip": 0.24, &"braking": 2.0, &"top_speed": -2.0},
+		pro.call("kart_wheel_front_pro.glb"), Vector3.ONE, {})
+	slick.mesh_rear = pro.call("kart_wheel_rear_pro.glb")
 	_catalog = [
-		_part(&"engine_starter", "Starter 6 PS", E, 0, {}, engine_mesh, Vector3.ONE, {}),
-		_part(&"engine_sport", "Sport 9 PS", E, 450, {&"top_speed": 8.0, &"acceleration": 1.5, &"weight": 3.0},
-			engine_mesh, Vector3(1.12, 1.12, 1.12), {"Engine": Color("d8432b")}),
-		_part(&"engine_racing", "Racing 13 PS", E, 1200, {&"top_speed": 16.0, &"acceleration": 3.0, &"weight": 7.0},
-			engine_mesh, Vector3(1.25, 1.25, 1.25), {"Engine": Color("f2c230"), "Exhaust": Color("3a3a3a")}),
-		_part(&"tires_standard", "Serie", T, 0, {}, null, Vector3.ONE, {}),
-		_part(&"tires_soft", "Soft", T, 300, {&"cornering_grip": 0.12, &"braking": 1.0, &"top_speed": -1.0},
-			null, Vector3(1.2, 1.03, 1.03), {"Rim": Color("f2c230")}),
-		_part(&"tires_slick", "Slicks breit", T, 700, {&"cornering_grip": 0.24, &"braking": 2.0, &"top_speed": -2.0},
-			null, Vector3(1.5, 1.06, 1.06), {"Rim": Color("e8e8e8"), "Tire": Color("1b1b1d")}),
+		_part(&"engine_starter", "Serienmotor 6 PS", E, 0, {}, engine_mesh, Vector3.ONE, {}),
+		_part(&"engine_twinturbo", "Twin-Turbo 14 PS", E, 650, {&"top_speed": 15.0, &"acceleration": 3.0, &"weight": 6.0},
+			pro.call("kart_engine_pro.glb"), Vector3.ONE, {}),
+		_part(&"tires_standard", "Serienreifen", T, 0, {}, null, Vector3.ONE, {}),
+		slick,
 		_part(&"aero_none", "Ohne Spoiler", A, 0, {&"top_speed": 3.0, &"cornering_grip": -0.08, &"weight": -2.0},
 			null, Vector3.ONE, {}),
-		_part(&"aero_starter", "Starter-Flügel", A, 0, {}, spoiler_mesh, Vector3.ONE, {}),
-		_part(&"aero_big", "Großer Flügel", A, 600, {&"cornering_grip": 0.16, &"braking": 1.0, &"top_speed": -3.0},
-			spoiler_mesh, Vector3(1.15, 1.6, 1.3), {"Accent": Color("1f6fd8")}),
+		_part(&"aero_starter", "Standard-Flügel", A, 0, {}, spoiler_mesh, Vector3.ONE, {}),
+		_part(&"aero_carbon", "Carbon-Flügel", A, 550, {&"cornering_grip": 0.16, &"braking": 1.0, &"top_speed": -3.0},
+			pro.call("kart_spoiler_pro.glb"), Vector3.ONE, {}),
 	]
 	return _catalog
+
+
+static func _first_mesh(path: String) -> Mesh:
+	var n := (load(path) as PackedScene).instantiate()
+	var mi := n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var m := mi.mesh
+	n.free()
+	return m
 
 
 static func _part(id: StringName, label: String, cat: PartResource.Category, price: int,

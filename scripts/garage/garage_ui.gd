@@ -20,12 +20,50 @@ var _part_buttons: Dictionary[StringName, Button] = {}
 var _bars: Dictionary[StringName, ProgressBar] = {}
 var _values: Dictionary[StringName, Label] = {}
 var _vehicle: ModularVehicle
+var money_label: Label
+var _hint: Label
 
 
 func _ready() -> void:
 	_build_world_bar()
 	_build_panel()
+	_build_money()
 	show_garage(false)
+	EconomyManager.money_changed.connect(func(_m: int, _d: int) -> void: refresh_shop())
+	refresh_shop()
+
+
+## Kontostand oben + Preise/Besitz auf den Teile-Buttons.
+func refresh_shop() -> void:
+	money_label.text = "%d $" % EconomyManager.money
+	for id in _part_buttons:
+		var p := KartFactory.find_part(id)
+		var b := _part_buttons[id]
+		b.text = p.display_name if EconomyManager.owns(p) else "%s\n%d $" % [p.display_name, p.price]
+		b.modulate = Color.WHITE if EconomyManager.can_afford(p) else Color(1, 1, 1, 0.5)
+		b.tooltip_text = "Gekauft" if EconomyManager.owns(p) else "Kaufen: %d $" % p.price
+
+
+func show_hint(t: String) -> void:
+	_hint.text = t
+	_hint.modulate.a = 1.0
+	create_tween().tween_property(_hint, "modulate:a", 0.0, 0.6).set_delay(1.6)
+
+
+func _build_money() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("fbf6ee")
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(8)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", sb)
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	money_label = _label("", 24, Color("2f8a3e"))
+	box.add_child(money_label)
+	add_child(box)
 
 
 func set_vehicle(v: ModularVehicle) -> void:
@@ -84,7 +122,6 @@ func _build_panel() -> void:
 			b.toggle_mode = true
 			b.button_group = group
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.tooltip_text = "%s €" % p.price if p.price > 0 else "Serie"
 			b.add_theme_font_size_override("font_size", 15)
 			_style_toggle(b)
 			row.add_child(b)
@@ -120,6 +157,8 @@ func _build_panel() -> void:
 		box.add_child(row)
 		_bars[s[0]] = bar
 		_values[s[0]] = v
+	_hint = _label("", 15, Color("c0392b"))
+	box.add_child(_hint)
 	box.add_child(HSeparator.new())
 	start_button = _button("Rennen starten", func() -> void: start_race_pressed.emit(), true)
 	box.add_child(start_button)
